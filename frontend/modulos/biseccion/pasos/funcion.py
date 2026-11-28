@@ -12,8 +12,6 @@ from ....formato import escapar
 def construir(vista):
     e = vista.estado
     html('<div class="subtitulo" style="margin-top:0">Paso 1 · Escriba la función f(x) o la ecuación</div>')
-    html('<div class="texto-suave">Tal como en el cuaderno. Una ecuación con <b>=</b> (sen(x) = −2x + 1) '
-         'se pasa sola a la forma f(x) = 0.</div>')
 
     temporizador = {"actual": None}
 
@@ -106,10 +104,6 @@ def construir(vista):
         vista_previa()
         vista.despues_de_formula()
 
-        with desplegable("¿Qué se puede escribir?").style("margin-top:14px"):
-            html('<div class="texto-suave">sen, cos, tan, sec, csc, cot y sus inversas (arcsen o sen⁻¹…), senh, cosh, '
-                 'tanh y sus inversas, ln (natural), log (base 10), log2, e^x, sqrt, cbrt, |x| y pi. Se puede escribir '
-                 '5x en lugar de 5·x y una ecuación completa con «=». Los ángulos van en radianes.</div>')
 
     ejemplos_resueltos(vista)
 

@@ -116,6 +116,11 @@ h1, h2, h3 { line-height: 1.25 !important; }
 .contenido::-webkit-scrollbar, .desplazable::-webkit-scrollbar { width: 8px; height: 8px; }
 .contenido::-webkit-scrollbar-thumb, .desplazable::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.18); border-radius: 99px; }
 .vista { display: flex; flex-direction: column; gap: 18px; max-width: 1080px; margin: 0 auto; }
+/* Vista oculta: fuera del flujo e invisible, pero sin display: none (asi sus animaciones internas no se
+   repiten al volver a mostrarla, que es lo que hacia parpadear la entrada) */
+.contenido { position: relative; }
+.vista.oculta { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden;
+  visibility: hidden; pointer-events: none; }
 .tarjeta { border-radius: 30px; padding: 24px 26px; }
 
 /* ---------- Textos ---------- */
@@ -504,7 +509,7 @@ details.desplegable > div { padding: 0 15px 15px; }
 .item-menu .item-nombre { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .punto-nuevo { width: 7px; height: 7px; border-radius: 99px; background: var(--positivo); box-shadow: 0 0 0 3px rgba(46, 125, 91, 0.15); flex-shrink: 0; }
 .pie-menu { margin-top: auto; padding: 14px 8px 0 12px; font-size: 10.5px; font-weight: 700; color: var(--texto-3);
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+  display: flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; }
 .interruptor-marcador { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 99px; cursor: pointer;
   color: var(--texto-2); background: rgba(255, 255, 255, 0.45); border: 1px solid rgba(255, 255, 255, 0.8); white-space: nowrap;
   transition: background 0.2s; }
@@ -605,7 +610,7 @@ details.desplegable > div { padding: 0 15px 15px; }
 .driver-popover.guia-popover .driver-popover-next-btn { border-color: rgba(0, 0, 0, 0.35); font-weight: 800; }
 
 /* ---------- Animaciones ---------- */
-.entrar { animation: entrar 0.55s var(--curva) both; }
+.entrar { animation: entrar 0.38s var(--curva) both; }
 .escalonado > * { animation: subir 0.5s var(--curva) both; }
 .escalonado > *:nth-child(2) { animation-delay: 0.05s; }
 .escalonado > *:nth-child(3) { animation-delay: 0.1s; }
@@ -613,7 +618,7 @@ details.desplegable > div { padding: 0 15px 15px; }
 .escalonado > *:nth-child(5) { animation-delay: 0.2s; }
 .escalonado > *:nth-child(n + 6) { animation-delay: 0.25s; }
 .numero-nuevo { animation: numeroNuevo 0.8s var(--curva) both; }
-@keyframes entrar { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes entrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes subir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes aparecer { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes numeroNuevo { 0% { opacity: 0; transform: scale(0.75); filter: blur(8px); } 60% { opacity: 1; transform: scale(1.06); filter: none; } 100% { transform: none; } }
@@ -652,7 +657,6 @@ details.desplegable > summary { display: flex; align-items: center; gap: 4px; }
 details.desplegable[open] > summary { color: var(--texto); }
 details.desplegable[open] > .desplegable-cuerpo { animation: subir 0.35s var(--curva) both; }
 
-.nota-entrada { font-size: 11.5px; margin-top: 6px; }
 .titulo-paso { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
 .titulo-grafica { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--texto-2); margin-bottom: 4px; }
 .interruptor { font-size: 13px; font-weight: 600; color: var(--texto-2); }
@@ -764,3 +768,39 @@ body.sin-marcador .marcador, body.sin-marcador .chip-solucion > [data-contar], b
 body.sin-marcador .resaltado .r-valor, body.sin-marcador .frase-final b.mono { background-image: none; padding: 0; }
 body.sin-marcador .marcado-caja { box-shadow: var(--borde-luz), 0 14px 28px -18px rgba(0, 0, 0, 0.45); }
 @media (prefers-reduced-motion: reduce) { .marcador, .resaltado .r-valor { animation: none; } }
+
+/* ---------- Menu principal: mosaicos grandes ---------- */
+.menu-principal { padding: 30px 30px 26px; }
+.menu-cabeza { text-align: center; margin-bottom: 6px; }
+.menu-cabeza h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.menu-cabeza p { margin: 6px 0 0; font-size: 13.5px; color: var(--texto-2); font-weight: 600; }
+.menu-mosaicos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.mosaico {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px;
+  padding: 24px 18px 22px; border-radius: 24px; cursor: pointer; min-width: 0;
+  background: radial-gradient(130% 100% at 20% 0%, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.5));
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: var(--borde-luz), 0 16px 32px -22px rgba(0, 0, 0, 0.5);
+  transition: transform 0.45s var(--rebote), box-shadow 0.35s var(--curva), background 0.3s;
+  animation: subir 0.5s var(--curva) both;
+}
+.mosaico:hover { transform: translateY(-5px); background: #ffffff;
+  box-shadow: var(--borde-luz), 0 26px 44px -24px rgba(0, 0, 0, 0.55); }
+.mosaico:active { transform: translateY(-1px) scale(0.985); }
+.mosaico-icono {
+  width: 62px; height: 62px; border-radius: 20px; display: grid; place-items: center; margin-bottom: 10px;
+  background: linear-gradient(155deg, #636366 0%, #2c2c2e 55%, #1d1d1f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 6px rgba(0, 0, 0, 0.35),
+              0 12px 20px -12px rgba(0, 0, 0, 0.7);
+  transition: transform 0.45s var(--rebote);
+}
+.mosaico:hover .mosaico-icono { transform: scale(1.08) rotate(-3deg); }
+.mosaico-icono .material-icons { font-size: 30px; color: #ffffff; }
+.mosaico-titulo { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; color: var(--texto); }
+.mosaico-texto { font-size: 12px; font-weight: 600; color: var(--texto-2); line-height: 1.4; }
+@media (max-width: 900px) { .menu-mosaicos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .menu-mosaicos { grid-template-columns: minmax(0, 1fr); } .menu-principal { padding: 22px 16px; } }
+.mosaico { position: relative; padding-top: 34px; }
+.mosaico-grupo { position: absolute; top: 12px; left: 0; right: 0; font-size: 9px; font-weight: 800; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--texto-3); }
+.menu-cabeza { margin-bottom: 20px; }

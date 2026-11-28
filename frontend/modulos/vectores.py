@@ -66,10 +66,8 @@ def construir():
             entrada_k = campo("Cantidad k", estado["k"], lambda v: estado.update(k=v), ancho="110px")
             boton("Reconstruir cuadrícula", lambda: reconstruir(), icono="grid_on")
 
-        with desplegable("Pegar vectores como en el ejercicio").style("margin-top:12px"):
+        with desplegable("Escribir los vectores").style("margin-top:12px"):
             area_texto(estado["texto"], lambda v: estado.update(texto=v), filas=2)
-            html('<div class="texto-suave nota-entrada">Por ejemplo: v1 = (1, 2, 0), v2 = (0, 1, 3), v3 = (2, 5, 3). '
-                 'Llena la cuadrícula con esos vectores.</div>')
             with caja("fila").style("margin-top:8px; gap:8px"):
                 boton("Usar estos vectores", lambda: pegar(), icono="content_paste")
                 boton("Usar y ver si son independientes", lambda: pegar("independencia"), icono="rule")

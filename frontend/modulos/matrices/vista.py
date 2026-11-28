@@ -54,7 +54,7 @@ def leer_texto_matriz(texto):
 def construir():
     e = {"op": "inversa", "metodo_det": "lu", "fa": 4, "ca": 4, "cb": 1, "escalar": "2", "modo": "cuadricula",
          "A": [["-4", "5", "-4", "5"], ["-3", "3", "-1", "3"], ["-3", "5", "1", "-1"], ["1", "-4", "-1", "-3"]],
-         "B": [["1"], ["0"], ["0"], ["0"]], "texto": "", "defs": EJEMPLO_EXPRESION, "expr": "A + B, B − C, A + B + C"}
+         "B": [["1"], ["0"], ["0"], ["0"]], "texto": "", "texto_b": "", "defs": EJEMPLO_EXPRESION, "expr": "A + B, B − C, A + B + C"}
     objetivos = {}
 
     def cuadrada():
@@ -79,8 +79,8 @@ def construir():
                    al_pedir_guia=lambda: guia.iniciar([
                        (objetivos.get("op"), "Operación", "«A⁻¹ y det(A)» calcula el determinante, la inversa y "
                                                           "comprueba que A·A⁻¹ = I."),
-                       (objetivos.get("entrada"), "Matriz", "Cambie el tamaño con − y +, o elija «Pegar texto» para "
-                                                            "copiar la matriz tal como viene en el ejercicio."),
+                       (objetivos.get("entrada"), "Matriz", "Cambie el tamaño con − y +, o elija «Texto» para "
+                                                            "escribirla fila por fila."),
                        (objetivos.get("calcular"), "Calcular", "El resultado aparece arriba; el procedimiento, plegado."),
                    ]))
         with caja() as objetivos["op"]:
@@ -109,7 +109,7 @@ def construir():
                             html("Método", "etiqueta")
                             segmentado([("lu", "LU"), ("cofactor", "Cofactores")], lambda: e["metodo_det"],
                                        lambda v: e.update(metodo_det=v))
-                segmentado([("cuadricula", "Cuadrícula"), ("texto", "Pegar texto")], lambda: e["modo"], lambda v: cambiar_modo(v))
+                segmentado([("cuadricula", "Cuadrícula"), ("texto", "Texto")], lambda: e["modo"], lambda v: cambiar_modo(v))
 
             with caja("fila entrada-matrices").style("margin-top:12px; gap:22px; align-items:flex-start"):
                 with caja("caja"):
@@ -120,27 +120,26 @@ def construir():
                     else:
                         area_texto(e["texto"] or texto_de(e["A"]), lambda v: e.update(texto=v), filas=5).style(
                             "min-width:280px")
-                        html('<div class="texto-suave nota-entrada">Una fila por línea; sirven [ -4 5 -4 5 ], '
-                             '«-4, 5, -4, 5» o fracciones como 3/4.</div>')
                 if necesita in ("AB", "Ab"):
                     with caja("caja"):
                         titulo = "Vector b" if necesita == "Ab" else "Matriz B"
-                        subtitulo(f"{titulo} ({len(e['B'])} × {len(e['B'][0])})").style("margin-top:0")
-                        cuadricula_entrada(e["B"], columna_destacada=0 if necesita == "Ab" else None)
+                        if e["modo"] == "cuadricula":
+                            subtitulo(f"{titulo} ({len(e['B'])} × {len(e['B'][0])})").style("margin-top:0")
+                            cuadricula_entrada(e["B"], columna_destacada=0 if necesita == "Ab" else None)
+                        else:
+                            subtitulo(titulo).style("margin-top:0")
+                            area_texto(e["texto_b"] or texto_de(e["B"]), lambda v: e.update(texto_b=v),
+                                       filas=5).style("min-width:200px")
 
         def entrada_expresion():
             with caja("rejilla dos").style("align-items:start"):
                 with caja():
                     html("Matrices (una por línea)", "etiqueta")
                     area_texto(e["defs"], lambda v: e.update(defs=v), filas=4).style("min-width:280px")
-                    html('<div class="texto-suave nota-entrada">Tal como en el ejercicio: A = [[1, −2, 3], [0, 4, 5]]. '
-                         'Sirven las letras A a Z y matrices rectangulares.</div>')
                 with caja():
                     html("Operaciones", "etiqueta")
                     campo(None, e["expr"], lambda v: e.update(expr=v), ancho="100%",
                           placeholder="2A + B, A − 3B, A + B + C")
-                    html('<div class="texto-suave nota-entrada">Separe varias con comas. Acepta escalares: 2A, −3B, '
-                         '(1/2)C.</div>')
 
         with caja().style("margin-top:14px") as objetivos["entrada"]:
             entrada()
@@ -165,20 +164,26 @@ def construir():
     def cambiar_modo(modo):
         if modo == e["modo"]:
             return
-        if modo == "cuadricula" and e["texto"]:
+        if modo == "cuadricula" and (e["texto"] or e["texto_b"]):
             try:
                 usar_texto()
             except ValueError as error:
                 ui.notify(str(error), type="warning", position="top")
         e["modo"] = modo
-        e["texto"] = ""
+        e.update(texto="", texto_b="")
         entrada.refresh()
 
     def usar_texto():
-        """Pasa lo pegado a la matriz A (y ajusta el tamano)."""
-        filas = leer_texto_matriz(e["texto"])
-        e.update(A=filas, fa=len(filas), ca=len(filas[0]))
-        sincronizar()
+        """Pasa lo escrito como texto a A y a B (o b) con su propio tamano. B no se rellena con ceros:
+        si no es compatible con A, la operacion lo dice."""
+        if e["texto"]:
+            filas = leer_texto_matriz(e["texto"])
+            e.update(A=filas, fa=len(filas), ca=len(filas[0]))
+        if e["texto_b"] and NECESITA[e["op"]] in ("AB", "Ab"):
+            filas_b = leer_texto_matriz(e["texto_b"])
+            if NECESITA[e["op"]] == "Ab" and len(filas_b) == 1:
+                filas_b = [[v] for v in filas_b[0]]      # b escrito en una sola linea: 1 0 0 0
+            e.update(B=filas_b, cb=len(filas_b[0]))
 
     # ---------------- Resultados ----------------
     @ui.refreshable
@@ -341,7 +346,7 @@ def construir():
                     entrada.refresh()
                 resultado.refresh(op, evaluar_expresiones(e["expr"], leer_definiciones(e["defs"])))
                 return
-            if e["modo"] == "texto" and e["texto"]:
+            if e["modo"] == "texto":
                 usar_texto()
             A = e["A"]
             if cuadrada() and len(A) != len(A[0]):

@@ -80,6 +80,7 @@ class Aplicacion:
         self.marcador = True   # trazo amarillo detras de los resultados
         self.vistas = {}       # id -> contenedor de la vista (se muestra u oculta)
         self.instancias = {}   # id -> objeto de la vista (para cargarle una funcion desde el inicio)
+        self.items_menu = {}   # id -> elemento de la barra lateral (se le cambia la clase "activo")
 
         with caja("fondo"):
             for _ in range(5):
@@ -90,14 +91,15 @@ class Aplicacion:
             self.menu()
             with caja("contenido"):
                 # Todas las vistas se crean una vez; asi no se pierde lo escrito al cambiar de modulo
+                # Las vistas ocultas usan visibility (clase .oculta), no display: none. Con display: none el
+                # navegador reiniciaria todas las animaciones internas al mostrarlas y la entrada parpadearia.
                 with caja("vista entrar") as vista:
                     inicio.construir(GRUPOS, self.elegir, self.resolver_desde_inicio)
                 self.vistas[INICIO] = vista
                 for _, modulos in GRUPOS:
                     for modulo in modulos:
-                        with caja("vista entrar") as vista:
+                        with caja("vista entrar" + ("" if modulo.id == self.activo else " oculta")) as vista:
                             self.instancias[modulo.id] = modulo.construir()
-                        vista.set_visibility(modulo.id == self.activo)
                         self.vistas[modulo.id] = vista
         # Los metodos de raices recomiendan otro metodo cuando el suyo no sirve: un boton lo abre ya resuelto
         for id_metodo in METODOS_DE_RAICES:
@@ -122,7 +124,6 @@ class Aplicacion:
     # ------------------------------------------------------------------
     # Barra lateral
     # ------------------------------------------------------------------
-    @ui.refreshable_method
     def menu(self):
         # El vidrio va en .lateral y el desplazamiento en .lateral-interior: asi el fondo cubre toda la barra
         # aunque haya mas modulos de los que caben en la pantalla
@@ -142,41 +143,45 @@ class Aplicacion:
                 for modulo in modulos:
                     self.item_menu(modulo.id, modulo.corto, modulo.icono, modulo.nuevo)
             with caja("pie-menu"):
-                html("Funciona sin internet")
-                interruptor = html(f'<span class="material-icons">{"border_color" if self.marcador else "format_color_reset"}'
-                                   f'</span>Resaltar: {"sí" if self.marcador else "no"}', "interruptor-marcador")
-                interruptor.props('title="Resaltar los resultados con un marcador amarillo"')
-                interruptor.on("click", self.alternar_marcador)
+                self.interruptor = html(self._texto_interruptor(), "interruptor-marcador")
+                self.interruptor.props('title="Resaltar los resultados con un marcador amarillo"')
+                self.interruptor.on("click", self.alternar_marcador)
 
     def item_menu(self, id_modulo, nombre, icono, nuevo=False):
         item = caja("item-menu" + (" activo" if id_modulo == self.activo else "")).mark(f"menu-{id_modulo}")
         with item:
             ui.icon(icono)
             html(escapar(nombre), "item-nombre")
-            if nuevo and id_modulo != self.activo:
-                html("", "punto-nuevo").props('title="Nuevo"')
         item.on("click", lambda m=id_modulo: self.elegir(m))
+        self.items_menu[id_modulo] = item
 
     def elegir(self, id_modulo):
-        if id_modulo == self.activo:
+        if id_modulo == self.activo or id_modulo not in self.vistas:
             return
-        self.vistas[self.activo].set_visibility(False)
+        anterior, vista = self.vistas[self.activo], self.vistas[id_modulo]
+        # Solo cambian clases: no se redibuja la barra lateral ni la vista
+        anterior.classes(add="oculta")
+        vista.classes(remove="oculta")
+        self.items_menu[self.activo].classes(remove="activo")
+        self.items_menu[id_modulo].classes(add="activo")
         self.activo = id_modulo
-        vista = self.vistas[id_modulo]
-        vista.set_visibility(True)
-        self.menu.refresh()
-        # Se repite la animacion de entrada y se vuelve al inicio del contenido. Se usa el cliente
+        # Se repite la animacion de entrada (solo del contenedor) y se vuelve arriba. Se usa el cliente
         # de la vista: el boton que pidio el cambio pudo haberse redibujado (y su contexto ya no existe)
         vista.client.run_javascript(
             f"const v = document.getElementById('{vista.html_id}');"
-            "if (v) { v.classList.remove('entrar'); void v.offsetWidth; v.classList.add('entrar'); }"
-            "document.querySelector('.contenido')?.scrollTo({top: 0, behavior: 'smooth'});"
+            "if (v) { v.classList.remove('oculta'); v.classList.remove('entrar'); void v.offsetWidth; "
+            "v.classList.add('entrar'); }"
+            "document.querySelector('.contenido')?.scrollTo({top: 0});"
         )
+
+    def _texto_interruptor(self):
+        return (f'<span class="material-icons">{"border_color" if self.marcador else "format_color_reset"}</span>'
+                f'Resaltar: {"sí" if self.marcador else "no"}')
 
     def alternar_marcador(self):
         self.marcador = not self.marcador
         ui.run_javascript(f"document.body.classList.toggle('sin-marcador', {'false' if self.marcador else 'true'})")
-        self.menu.refresh()
+        self.interruptor.set_content(self._texto_interruptor())
 
     def abrir_en_gauss_jordan(self, texto):
         """Jacobi y Gauss-Seidel no convergieron: el mismo sistema se resuelve por Gauss-Jordan."""

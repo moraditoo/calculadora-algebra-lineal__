@@ -1452,8 +1452,7 @@ class Funcion:
             self.avisos.append(f"{nombre}⁻¹(x) se tomó como {inversa}(x), la función inversa (no como 1/{nombre}(x)). "
                                f"Para 1/{nombre}(x) escriba ({nombre} x)^(-1).")
         if self.texto and _E_PARENTESIS.search(self.texto.lower()):
-            self.avisos.append("e(…) se tomó como e^(…), la potencia de e (así queda al copiar eˣ de un PDF). "
-                               "Para multiplicar por e escriba e*(…).")
+            self.avisos.append("e(…) se tomó como la potencia e^(…). Para multiplicar por e escriba e*(…).")
         if exigir_x and not any(self.evaluar(x) is not None for x in _PUNTOS_DOMINIO):
             self.avisos.append("f(x) no da un número real en ningún punto probado entre −10⁶ y 10⁶ "
                                "(por ejemplo ln o √ de algo siempre negativo): revise la función.")

@@ -77,7 +77,10 @@ def leer_inicial(texto, n):
 def leer_tolerancia(texto):
     try:
         limpio = str(texto).replace("−", "-").replace("(", "").replace(")", "").replace(" ", "")
-        tolerancia = float(limpio.replace("^", "e").replace("10e", "1e"))
+        if "/" in limpio:                      # tambien como fraccion: 1/1000000
+            tolerancia = float(parse_frac(limpio))
+        else:
+            tolerancia = float(limpio.replace("^", "e").replace("10e", "1e"))
     except ValueError:
         raise ValueError("La tolerancia debe ser un número positivo, por ejemplo 0.000001 o 1e-6.") from None
     if not 0 < tolerancia < 1:

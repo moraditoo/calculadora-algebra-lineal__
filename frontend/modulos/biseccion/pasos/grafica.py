@@ -105,8 +105,6 @@ def construir(vista):
         await graficar()
 
     with caja("fila").style("gap:8px; align-items:center; margin-top:10px") as zoom:
-        html('<span class="texto-suave">Explore la gráfica como en GeoGebra: <b>rueda</b> para acercar o alejar, '
-             '<b>arrastrar</b> para moverse. Si encuentra otra raíz, puede tabular esa zona:</span>')
         boton("Tabular la vista actual", tabular_vista, icono="crop_free", clases="compacto")
     vista.pasos_guia.append((zoom, "Zoom y paneo",
                              "Con la rueda del ratón (o pellizcando) la gráfica se aleja o acerca sin límite; se arrastra para moverla. "

@@ -115,8 +115,6 @@ class VistaIterativos:
         e = self.e
         if e["modo"] == "ecuaciones":
             area_texto(e["texto"], lambda v: e.update(texto=v), filas=max(4, e["texto"].count("\n") + 1))
-            html('<div class="texto-suave nota-entrada">Una ecuación por línea. Acepta x₁ o x1, fracciones (1/2) '
-                 'y signos copiados de un PDF (−).</div>')
         else:
             selector_numero("Incógnitas n", e["n"], 2, 8, self.cambiar_n)
             nombres = [f"x{j + 1}" for j in range(e["n"])] + ["b"]

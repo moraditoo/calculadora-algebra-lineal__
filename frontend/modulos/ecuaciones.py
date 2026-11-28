@@ -48,8 +48,7 @@ def construir(metodo="gauss_jordan"):
         encabezado(titulo, descripcion, ICONOS[metodo], al_pedir_guia=lambda: guia.iniciar([
             (objetivos.get("modo"), "Forma de escribirlo", "Como ecuaciones (una por línea) o como la matriz aumentada "
                                                            "[A | B] en una cuadrícula."),
-            (objetivos.get("entrada"), "Sistema", "Una ecuación por línea con x, y, z, w (o x1, x2…). Puede pegarlo "
-                                                  "del PDF: se ignoran el enunciado y la numeración."),
+            (objetivos.get("entrada"), "Sistema", "Una ecuación por línea."),
             (objetivos.get("resolver"), "Resolver", "Muestra la solución, A·X = B, det(A) o el rango, la comprobación "
                                                     "y el procedimiento fila por fila."),
         ]))
@@ -61,9 +60,6 @@ def construir(metodo="gauss_jordan"):
         def entrada():
             if e["modo"] == "ecuaciones":
                 area_texto(e["texto"], lambda v: e.update(texto=v), filas=max(4, e["texto"].count("\n") + 1))
-                html('<div class="texto-suave nota-entrada">Una ecuación por línea, con cualquier cantidad de '
-                     'ecuaciones e incógnitas. Acepta fracciones (1/2 o (1/2)x), decimales, x1…x5 y el texto copiado '
-                     'de un PDF (−, subíndices, numeración).</div>')
             else:
                 with caja("fila").style("gap:22px"):
                     selector_numero("Ecuaciones", e["m"], 1, 8, lambda v: redimensionar_matriz(m=v))
@@ -118,8 +114,6 @@ def construir(metodo="gauss_jordan"):
         tipo = datos["clasificacion"]["tipo"]
         nombres = datos["nombres"]
         with tarjeta("escalonado"):
-            if datos.get("ignoradas"):
-                aviso("Se ignoró el enunciado: " + " · ".join(datos["ignoradas"]), "info").style("margin-bottom:12px")
             # 1) Solucion
             with caja("resaltado").style("display:block"):
                 html(f'<div class="r-etiqueta">{escapar(datos["nombre_metodo"])}</div>')

@@ -3,8 +3,8 @@
 #   1) Resolucion rapida: se escribe una funcion o una ecuacion (tambien sin igualar a cero)
 #      (sen(x) = −2x + 1), se ve como queda f(x) = 0, su grafica y sus raices, y con un clic
 #      se abre el metodo elegido con todo cargado.
-#   2) Todos los modulos agrupados en tarjetas compactas (con la comparacion de Newton-Raphson
-#      y la secante plegada debajo de los metodos de raices).
+#   0) Menu principal: un mosaico grande por modulo (icono, nombre y una linea).
+#   2) La comparacion de Newton-Raphson y la secante, plegada al final.
 from nicegui import run, ui
 
 from backend.metodos_numericos import graficas
@@ -139,9 +139,6 @@ class ResolucionRapida:
                 with caja("rapido-izquierda"):
                     html('<span class="insignia">Resolución rápida</span>')
                     html("<h1>Escriba la ecuación.<br><span class=\"atenuado\">El programa hace el resto.</span></h1>")
-                    html('<p class="rapido-intro">Funciones o ecuaciones, también <b>sin igualar a cero</b>: '
-                         'se pasa todo a un lado, se grafica, se ubican las raíces y se abre el método '
-                         'que elija con todo cargado.</p>')
                     with caja("entrada-heroe"):
                         html('<span class="material-icons">edit</span>', "entrada-icono")
                         self.entrada = ui.input(value=self.texto, placeholder="sen(x) = -2x + 1",
@@ -242,42 +239,49 @@ class ResolucionRapida:
 # ----------------------------------------------------------------------
 # Pantalla completa
 # ----------------------------------------------------------------------
-FORMULAS = {
-    "newton": "xₙ₊₁ = xₙ − f(xₙ) / f′(xₙ)",
-    "secante": "xₙ₊₁ = xₙ − f(xₙ)·(xₙ − xₙ₋₁) / [f(xₙ) − f(xₙ₋₁)]",
-    "biseccion": "c = (a + b) / 2",
-    "regla_falsa": "c = b − f(b)·(a − b) / [f(a) − f(b)]",
-    "iterativos": "xᵢ⁽ᵏ⁺¹⁾ = [bᵢ − Σ aᵢⱼ xⱼ] / aᵢᵢ",
-    "gauss_jordan": "[A | B] → [I | X]",
-    "gauss": "[A | B] → [U | c] y sustitución hacia atrás",
-    "pivote": "pivote = máx |aᵢₖ| de la columna",
+# Una linea por modulo para los mosaicos del menu principal
+SUBTITULOS = {
+    "gauss_jordan": "Forma escalonada reducida [I | X]",
+    "gauss": "Escalonar y sustituir hacia atrás",
+    "pivote": "Pivote de mayor valor en cada columna",
+    "iterativos": "Métodos iterativos con convergencia",
+    "matrices": "Determinante, inversa y operaciones",
+    "vectores": "Combinación e independencia lineal",
+    "biseccion": "Partir [a, b] a la mitad",
+    "regla_falsa": "Recta entre (a, f(a)) y (b, f(b))",
+    "newton": "Recta tangente desde x₀",
+    "secante": "Recta secante con x₀ y x₁",
+    "conversor": "Binario, octal, decimal, hexadecimal",
+    "romanos": "Convertir y operar del I al MMMCMXCIX",
 }
 
 
 def construir(grupos, abrir, resolver):
     """grupos: el registro de modulos de aplicacion.py; abrir(id) cambia al modulo elegido;
     resolver(id, texto, x) abre un metodo de raices con la funcion o ecuacion ya cargada."""
+    with tarjeta("menu-principal"):
+        html('<div class="menu-cabeza"><h2>¿Qué quiere resolver?</h2>'
+             '<p>Elija un módulo; cada resultado trae su procedimiento paso a paso.</p></div>')
+        # Una sola cuadricula de 3 columnas (12 modulos = 4 filas completas); el grupo va como etiqueta
+        with caja("menu-mosaicos"):
+            todos = [(titulo, m) for titulo, lista in grupos for m in lista]
+            for indice, (titulo, m) in enumerate(todos):
+                mosaico(m, titulo, abrir, indice)
     ResolucionRapida(resolver)
-    with tarjeta("escalonado"):
-        for titulo, lista in grupos:
-            html(f'<div class="subtitulo grupo-inicio">{escapar(titulo)}</div>')
-            with caja("rejilla herramientas"):
-                for m in lista:
-                    tarjeta_modulo(m, abrir)
-            if titulo == "Métodos abiertos":
-                comparacion()
+    with tarjeta():
+        comparacion()
     html('<div class="pie-inicio"><span><span class="tecla">Ctrl K</span> buscar un módulo</span>'
          '<span>·</span><span>Funciona sin conexión a internet</span></div>')
 
 
-def tarjeta_modulo(m, abrir):
-    insignia = '<span class="insignia verde">NUEVO</span>' if m.nuevo else ""
-    formula = f'<div class="metodo-formula mono pequena">{escapar(FORMULAS[m.id])}</div>' if m.id in FORMULAS else ""
-    fila = html(f'<span class="modulo-icono"><span class="material-icons">{m.icono}</span></span>'
-                f'<div class="herramienta-texto"><div class="opcion-titulo">{escapar(m.nombre)} {insignia}</div>'
-                f'<div class="opcion-detalle">{escapar(m.descripcion)}</div>{formula}</div>',
-                "opcion herramienta")
-    fila.on("click", lambda i=m.id: abrir(i))
+def mosaico(m, grupo, abrir, indice):
+    """Tarjeta grande del menu principal: grupo, icono, nombre y una linea de descripcion."""
+    elemento = html(f'<span class="mosaico-grupo">{escapar(grupo)}</span>'
+                    f'<span class="mosaico-icono"><span class="material-icons">{m.icono}</span></span>'
+                    f'<div class="mosaico-titulo">{escapar(m.nombre)}</div>'
+                    f'<div class="mosaico-texto">{escapar(SUBTITULOS.get(m.id, m.descripcion))}</div>', "mosaico")
+    elemento.style(f"animation-delay:{0.04 * indice:.2f}s").props(f'title="{escapar(m.descripcion)}"')
+    elemento.on("click", lambda i=m.id: abrir(i))
 
 
 def comparacion():
@@ -287,6 +291,6 @@ def comparacion():
     filas += (f'<tr class="destacada"><th>Ejemplo de clase<br><span class="mono">x³ − x − 2, E = 10⁻⁶</span></th>'
               f'<td><b class="mono">{n_newton}</b> iteraciones desde x₀ = 1.5</td>'
               f'<td><b class="mono">{n_secante}</b> iteraciones desde x₀ = 1, x₁ = 2</td></tr>')
-    with desplegable("¿Newton-Raphson o secante?").style("margin-top:12px"):
+    with desplegable("¿Newton-Raphson o secante?"):
         html('<table class="tabla-comparacion"><thead><tr><th>Criterio</th><th>Newton-Raphson</th><th>Secante</th>'
              f'</tr></thead><tbody>{filas}</tbody></table>', "contenedor-comparacion")

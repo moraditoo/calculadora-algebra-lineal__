@@ -108,7 +108,7 @@ Operaciones: **A⁻¹ y det(A)** (en una sola pasada de Gauss-Jordan sobre [A | 
 det(A) ≠ 0, comprueba A·A⁻¹ = I y da A⁻¹ también con 8 decimales), det(A) por LU o cofactores, Aᵀ, c·A, (A⁻¹)⁻¹,
 x = A⁻¹b, A + B, A − B, A × B y **expresiones** con varias matrices rectangulares: se definen como en el ejercicio
 (`A = [[1, −2, 3], [0, 4, 5]]`, una por línea) y se piden varias operaciones a la vez (`2A + B, A − 3B, A + B + C`).
-El tamaño se cambia con − y + (hasta 8 × 8) y la matriz se puede **pegar como texto** tal como viene en el ejercicio
+El tamaño se cambia con − y + (hasta 8 × 8) y en el modo **Texto** se escriben A y también B (o el vector b) fila por fila, tal como vienen en el ejercicio
 (`[ -4 5 -4 5 ]` por fila). Las matrices del resultado se dibujan con fracciones (KaTeX) y el procedimiento queda plegado.
 
 ## Vectores e independencia lineal
@@ -189,9 +189,16 @@ Si al reducir se cancela un término que limita el dominio (ln x = ln x + x − 
 
 ## Pantalla principal
 
-- **Resolución rápida:** se escribe una función o una ecuación (hay pastillas con las del curso) y al instante se ve la función que usa el método, su gráfica interactiva y sus raíces aproximadas. Se elige la raíz y con un clic se abre Newton-Raphson, la secante, bisección o regla falsa con la función cargada, el intervalo marcado y el valor inicial propuesto. Enter abre Newton-Raphson.
-- **Módulos:** todos los módulos en tarjetas compactas agrupadas, con su fórmula. Debajo de los métodos abiertos está
-  plegada la comparación **¿Newton-Raphson o secante?** (tabla de la presentación e iteraciones del ejemplo de clase).
+- **Menú principal:** los 12 módulos en mosaicos grandes (3 columnas): grupo, icono, nombre y una línea de
+  descripción. Un clic abre el módulo.
+- **Resolución rápida** (debajo del menú): se escribe una función o una ecuación (hay pastillas con las del curso) y al instante se ve la función que usa el método, su gráfica interactiva y sus raíces aproximadas. Se elige la raíz y con un clic se abre Newton-Raphson, la secante, bisección o regla falsa con la función cargada, el intervalo marcado y el valor inicial propuesto. Enter abre Newton-Raphson.
+- **Comparación** plegada al final: **¿Newton-Raphson o secante?** (tabla de la presentación e iteraciones del ejemplo
+  de clase).
+
+Al cambiar de módulo solo se anima el contenedor: las vistas ocultas usan `visibility` (no `display: none`), así sus
+animaciones internas no se repiten y la entrada no parpadea; la barra lateral solo cambia la clase del módulo activo.
+La pantalla no muestra notas sobre cómo escribir los datos: la lectura tolerante (fracciones, números mixtos como
+`2 1/3`, texto copiado de un PDF) funciona en silencio.
 - **Buscador (Ctrl + K):** abre cualquier módulo escribiendo parte de su nombre.
 
 ## Decimales

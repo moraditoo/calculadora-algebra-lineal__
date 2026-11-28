@@ -14,6 +14,14 @@ def parse_frac(valor):
         return valor
     if isinstance(valor, int):
         return Fraction(valor)
+    # Numero mixto: '2 1/3' = 7/3 y '−1 1/2' = −3/2 (sin esto, al quitar el espacio quedaria 21/3)
+    mixto = re.fullmatch(r"\s*([-−–]?)\s*(\d+)\s+(\d+)\s*/\s*(\d+)\s*", str(valor))
+    if mixto:
+        signo, entero, numerador, denominador = mixto.groups()
+        if int(denominador) == 0:
+            raise ValueError(f"División entre cero en '{valor}'.")
+        total = Fraction(int(entero)) + Fraction(int(numerador), int(denominador))
+        return -total if signo else total
     texto = str(valor).translate(_REEMPLAZOS)
     if not texto:
         raise ValueError("Hay una celda vacía.")
