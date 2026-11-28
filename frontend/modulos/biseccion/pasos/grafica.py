@@ -4,7 +4,7 @@ import math
 
 from nicegui import ui
 
-from ....componentes import aviso, boton, caja, campo, desplegable_html, html, plano, subtitulo
+from ....componentes import aviso, boton, caja, campo, desplegable_html, html, plano, recomendaciones, subtitulo
 from ....formato import clase_signo, con_signo, escapar, numero, signo
 
 
@@ -57,7 +57,7 @@ def explicacion_intervalos(vista, t):
     pasos.append(vista.NOTA_INTERVALOS)
     lista = "".join(f"<li>{p}</li>" for p in pasos)
     return desplegable_html("¿De dónde salen los intervalos?", f'<ol class="texto-suave" style="margin:6px 0 0 18px; '
-                            f'line-height:1.65">{lista}</ol>', abierto=True)
+                            f'line-height:1.65">{lista}</ol>')
 
 
 def construir(vista):
@@ -142,6 +142,8 @@ def construir(vista):
                     aviso("No hay cambios de signo en este rango. Use «Rango automático», amplíe el rango "
                           "o aumente los subintervalos.", "advertencia").style("flex:1")
                     boton("Rango automático", lambda: graficar(ajustar_rango=True), icono="auto_fix_high")
+            # ¿Este metodo puede resolver la ecuacion? Si no, se recomienda otro
+            recomendaciones(vista.recomendaciones_paso2(), vista.seguir_recomendacion)
             vista.panel_bajo_intervalos(resultados.refresh)
 
             n_sugerido = t["subintervalos_sugeridos"]

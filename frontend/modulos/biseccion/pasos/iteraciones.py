@@ -60,7 +60,11 @@ def construir(vista):
                         html(str(indice), "circulo")
                         html(f'<div class="que">{escapar(titulo)}</div><div class="como mono">{contenido}</div>')
                     renglones_actuales.append(renglon)
-            imagen(e.graficas_iteracion.get(e.iteracion_vista))
+            if e.graficas_iteracion.get(e.iteracion_vista):
+                imagen(e.graficas_iteracion[e.iteracion_vista])
+            else:   # la grafica (matplotlib) se genera despues de mostrar los calculos
+                with caja("caja").style("display:grid; place-items:center; min-height:260px"):
+                    ui.spinner(size="36px", color="grey-7")
 
     def explicar():
         """Resalta uno por uno los calculos de la iteracion que se esta viendo."""
@@ -99,7 +103,8 @@ def al_cambiar_iteracion(vista):
     for refrescar in vista.refrescos_iteracion:
         refrescar()
     k = vista.estado.iteracion_vista
-    ui.run_javascript(
+    # Se usa el cliente del anclaje (nunca se redibuja): el boton que llamo pudo haberse borrado
+    vista.anclaje.client.run_javascript(
         "document.querySelectorAll('.tabla tr.actual').forEach(f => f.classList.remove('actual'));"
         f"const fila = document.getElementById('{vista.PREFIJO}-iteracion-{k}');"
         "if (fila) { fila.classList.add('actual'); fila.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }"

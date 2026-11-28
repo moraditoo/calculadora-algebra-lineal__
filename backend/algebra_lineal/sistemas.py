@@ -15,6 +15,9 @@ METODOS = {
 }
 
 
+_SUBINDICES = str.maketrans("0123456789", "₀₁₂₃₄₅₆₇₈₉")
+
+
 def nombres_por_defecto(n):
     return [f"x{i + 1}" for i in range(n)]
 
@@ -70,18 +73,27 @@ def _pivotes(a, n):
 
 
 def clasificar(a, n, nombres):
-    """Tipo de solucion de una matriz ya escalonada."""
-    if any(all(v == 0 for v in fila[:n]) and fila[n] != 0 for fila in a):
-        return {"tipo": "ninguna", "rango": len(_pivotes(a, n)), "libres": [],
-                "texto": "Sistema inconsistente: no tiene solución (aparece una fila 0 = c con c ≠ 0)."}
+    """Tipo de solucion de una matriz ya escalonada (teorema de Rouché-Frobenius):
+    rango(A) < rango([A|B]) -> sin solucion; rango(A) = rango([A|B]) = n -> unica; < n -> infinitas."""
+    rango_a = len(_pivotes(a, n))
+    contradicciones = [i for i, fila in enumerate(a) if all(v == 0 for v in fila[:n]) and fila[n] != 0]
+    rango_ab = rango_a + (1 if contradicciones else 0)
+    base = {"rango": rango_a, "rango_a": rango_a, "rango_ab": rango_ab, "libres": [], "contradiccion": None}
+    if contradicciones:
+        i = contradicciones[0]
+        ceros = " + ".join(f"0{v.translate(_SUBINDICES)}" for v in nombres)
+        return {**base, "tipo": "ninguna",
+                "contradiccion": f"Fila {i + 1} de la matriz escalonada: {ceros} = {format_frac(a[i][n])}, "
+                                 f"es decir 0 = {format_frac(a[i][n])} (imposible).",
+                "texto": f"Sistema incompatible: no tiene solución. rango(A) = {rango_a} < rango([A|B]) = {rango_ab}."}
     columnas = {c for _, c in _pivotes(a, n)}
     libres = [nombres[j] for j in range(n) if j not in columnas]
     if libres:
-        return {"tipo": "infinitas", "rango": len(columnas), "libres": libres,
-                "texto": f"Sistema compatible indeterminado: infinitas soluciones ({len(libres)} variable(s) libre(s): "
-                         f"{', '.join(libres)})."}
-    return {"tipo": "unica", "rango": n, "libres": [],
-            "texto": "Sistema compatible determinado: tiene solución única."}
+        return {**base, "tipo": "infinitas", "libres": libres,
+                "texto": f"Sistema compatible indeterminado: infinitas soluciones. rango(A) = rango([A|B]) = {rango_a} "
+                         f"< {n} incógnitas → {len(libres)} variable(s) libre(s): {', '.join(libres)}."}
+    return {**base, "tipo": "unica",
+            "texto": f"Sistema compatible determinado: solución única. rango(A) = rango([A|B]) = {n} = incógnitas."}
 
 
 def sustitucion_atras(a, n, nombres):
@@ -126,6 +138,33 @@ def solucion_general(a, n, nombres):
     return lineas
 
 
+PARAMETROS = ["t", "s", "r", "u", "v", "p", "q"]
+
+
+def forma_parametrica(a, n, nombres):
+    """Con infinitas soluciones: X = Xp + t·v1 + s·v2 ... (cada variable libre se llama t, s, r...)."""
+    _, r = eliminar(a_textos(a), n, "gauss_jordan")
+    pivotes = _pivotes(r, n)
+    columnas = {c for _, c in pivotes}
+    libres = [j for j in range(n) if j not in columnas]
+    parametros = {j: PARAMETROS[k] if k < len(PARAMETROS) else f"t{k + 1}" for k, j in enumerate(libres)}
+    particular = [Fraction(0)] * n
+    for i, col in pivotes:
+        particular[col] = r[i][n]
+    direcciones = []
+    for j in libres:
+        v = [Fraction(0)] * n
+        v[j] = Fraction(1)
+        for i, col in pivotes:
+            v[col] = -r[i][j]
+        direcciones.append({"parametro": parametros[j], "variable": nombres[j], "vector": a_textos([v])[0]})
+    return {
+        "particular": a_textos([particular])[0],
+        "direcciones": direcciones,
+        "asignacion": [f"{nombres[j]} = {parametros[j]}" for j in libres],
+    }
+
+
 def verificar(matriz, solucion, nombres):
     """Sustituye la solucion en cada ecuacion original: (texto, coincide)."""
     resultados = []
@@ -156,6 +195,7 @@ def resolver_sistema(matriz, metodo="gauss_jordan", nombres=None):
         "A": [fila[:n] for fila in a_textos(original)], "B": [format_frac(fila[n]) for fila in original],
         "pasos": pasos, "final": a_textos(final), "clasificacion": tipo,
         "determinante": None, "solucion": None, "detalle": [], "verificacion": [], "general": [],
+        "decimales": None, "parametrica": None,
     }
     if m == n:
         resultado["determinante"] = format_frac(determinante_exacto([fila[:n] for fila in original]))
@@ -169,7 +209,9 @@ def resolver_sistema(matriz, metodo="gauss_jordan", nombres=None):
         else:
             solucion, detalle = sustitucion_atras(final, n, nombres)
         resultado.update(solucion=[format_frac(v) for v in solucion], detalle=detalle,
-                         verificacion=verificar(original, solucion, nombres))
+                         verificacion=verificar(original, solucion, nombres),
+                         decimales=[f"{float(v):.8f}" for v in solucion])
     elif tipo["tipo"] == "infinitas":
         resultado["general"] = solucion_general(final, n, nombres)
+        resultado["parametrica"] = forma_parametrica(final, n, nombres)
     return resultado

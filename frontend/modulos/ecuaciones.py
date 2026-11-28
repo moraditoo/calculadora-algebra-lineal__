@@ -2,11 +2,14 @@
 # Sistemas de ecuaciones lineales A·X = B por Gauss-Jordan, Gauss o Gauss con pivoteo, con fracciones exactas.
 # Primero se ve el resultado (forma matricial, determinante, solucion y comprobacion);
 # el procedimiento completo queda en una seccion plegable.
+from types import SimpleNamespace
+
 from nicegui import ui
 
 from backend.algebra_lineal.fracciones import format_frac
-from backend.algebra_lineal.parser_ecuaciones import nombre_bonito, nombre_latex, parse_ecuaciones
-from backend.algebra_lineal.sistemas import METODOS, resolver_sistema
+from backend.algebra_lineal.parser_ecuaciones import nombre_bonito, nombre_latex, parse_ecuaciones, \
+    parse_ecuaciones_detalle
+from backend.algebra_lineal.sistemas import resolver_sistema
 from .. import guia
 from ..componentes import (area_texto, aviso, boton, caja, cuadricula_entrada, desplegable, encabezado, html, lista_pasos,
                            matriz, matriz_tex, numero_vivo, redimensionar, segmentado, selector_numero, subtitulo,
@@ -18,27 +21,39 @@ EJEMPLOS = [
     ("4 × 4", "x + 4y - z + 3w = 6\n3x - 2y + z + 3w = 22\n-3x + 4y + 6z + 3w = 41\n-x + 3y + 4z + w = 22"),
     ("Infinitas soluciones", "x + 2y - z = 3\n2x + 4y - 2z = 6\nx - y + z = 1"),
     ("Sin solución", "x + y + z = 2\n2x + 2y + 2z = 5\nx - y = 0"),
+    ("3 ecuaciones, 4 incógnitas", "2x1 + x2 - x3 + 3x4 = 8\nx1 - 2x2 + 2x3 + x4 = -1\n3x1 + x2 + x3 - 2x4 = 5"),
 ]
 
+# Lo que se ve en el encabezado de cada metodo (cada uno es un modulo de la barra lateral)
+DESCRIPCIONES = {
+    "gauss_jordan": ("Gauss-Jordan", "Cada pivote se hace 1 y se anula toda su columna hasta llegar a [I | X]. "
+                                     "Escriba el sistema tal como viene en el ejercicio."),
+    "gauss": ("Eliminación de Gauss", "Se anula debajo de cada pivote (forma escalonada) y luego se despeja con "
+                                      "sustitución hacia atrás."),
+    "pivote": ("Gauss con pivoteo parcial", "En cada columna se sube la fila con el pivote de mayor |valor| y luego se "
+                                            "sustituye hacia atrás."),
+}
+ICONOS = {"gauss_jordan": "functions", "gauss": "stairs", "pivote": "swap_vert"}
 
-def construir():
+
+def construir(metodo="gauss_jordan"):
     e = {
-        "metodo": "gauss_jordan", "modo": "ecuaciones", "m": 3, "n": 3, "texto": EJEMPLOS[0][1],
+        "metodo": metodo, "modo": "ecuaciones", "m": 3, "n": 3, "texto": EJEMPLOS[0][1],
         "matriz": [["2", "1", "-1", "8"], ["-3", "-1", "2", "-11"], ["-2", "1", "2", "-3"]],
     }
     objetivos = {}
+    titulo, descripcion = DESCRIPCIONES[metodo]
 
     with tarjeta():
-        encabezado("Sistemas de ecuaciones lineales", "Escriba el sistema y se resuelve con fracciones exactas.",
-                   "functions", al_pedir_guia=lambda: guia.iniciar([
-                       (objetivos.get("metodo"), "Método", "Gauss-Jordan llega a la forma reducida; Gauss y el pivoteo "
-                                                           "escalonan y sustituyen hacia atrás."),
-                       (objetivos.get("entrada"), "Sistema", "Una ecuación por línea con x, y, z, w (o x1, x2…), "
-                                                             "o la matriz aumentada [A | B]."),
-                       (objetivos.get("resolver"), "Resolver", "Muestra A·X = B, det(A), la solución y su comprobación."),
-                   ]))
-        with caja("fila").style("justify-content:space-between; align-items:center") as objetivos["metodo"]:
-            segmentado(list(METODOS.items()), lambda: e["metodo"], lambda v: e.update(metodo=v))
+        encabezado(titulo, descripcion, ICONOS[metodo], al_pedir_guia=lambda: guia.iniciar([
+            (objetivos.get("modo"), "Forma de escribirlo", "Como ecuaciones (una por línea) o como la matriz aumentada "
+                                                           "[A | B] en una cuadrícula."),
+            (objetivos.get("entrada"), "Sistema", "Una ecuación por línea con x, y, z, w (o x1, x2…). Puede pegarlo "
+                                                  "del PDF: se ignoran el enunciado y la numeración."),
+            (objetivos.get("resolver"), "Resolver", "Muestra la solución, A·X = B, det(A) o el rango, la comprobación "
+                                                    "y el procedimiento fila por fila."),
+        ]))
+        with caja("fila").style("justify-content:flex-end; align-items:center") as objetivos["modo"]:
             segmentado([("ecuaciones", "Ecuaciones"), ("matriz", "Matriz [A | B]")], lambda: e["modo"],
                        lambda v: cambiar_modo(v))
 
@@ -46,8 +61,9 @@ def construir():
         def entrada():
             if e["modo"] == "ecuaciones":
                 area_texto(e["texto"], lambda v: e.update(texto=v), filas=max(4, e["texto"].count("\n") + 1))
-                html('<div class="texto-suave nota-entrada">Una ecuación por línea. Acepta fracciones (1/2), decimales '
-                     'y signos copiados de un PDF (−).</div>')
+                html('<div class="texto-suave nota-entrada">Una ecuación por línea, con cualquier cantidad de '
+                     'ecuaciones e incógnitas. Acepta fracciones (1/2 o (1/2)x), decimales, x1…x5 y el texto copiado '
+                     'de un PDF (−, subíndices, numeración).</div>')
             else:
                 with caja("fila").style("gap:22px"):
                     selector_numero("Ecuaciones", e["m"], 1, 8, lambda v: redimensionar_matriz(m=v))
@@ -102,6 +118,8 @@ def construir():
         tipo = datos["clasificacion"]["tipo"]
         nombres = datos["nombres"]
         with tarjeta("escalonado"):
+            if datos.get("ignoradas"):
+                aviso("Se ignoró el enunciado: " + " · ".join(datos["ignoradas"]), "info").style("margin-bottom:12px")
             # 1) Solucion
             with caja("resaltado").style("display:block"):
                 html(f'<div class="r-etiqueta">{escapar(datos["nombre_metodo"])}</div>')
@@ -110,11 +128,25 @@ def construir():
                         f'<span class="chip-solucion mono"><span class="nombre-var">{escapar(nombre_bonito(v))}</span>'
                         f' = {numero_vivo(x)}</span>' for v, x in zip(nombres, datos["solucion"]))
                     html(f'<div class="solucion-vector">{chips}</div>')
+                    if any("/" in x for x in datos["solucion"]):
+                        # Con fracciones tambien se dan los decimales (8 cifras, como piden las orientaciones)
+                        decimales = " · ".join(f"{nombre_bonito(v)} ≈ {d}"
+                                               for v, d in zip(nombres, datos["decimales"]))
+                        html(f'<div class="decimales-solucion mono">{escapar(decimales)}</div>')
                 elif tipo == "infinitas":
                     html('<div class="r-valor" style="font-size:20px">Infinitas soluciones</div>')
-                    lista_pasos(datos["general"]).style("margin-top:10px")
+                    parametrica = datos["parametrica"]
+                    incognitas = [nombre_latex(v) for v in nombres]
+                    suma = vector_tex(parametrica["particular"]) + "".join(
+                        f" + {d['parametro']}" + vector_tex(d["vector"]) for d in parametrica["direcciones"])
+                    html('<div class="r-detalle">Forma paramétrica ('
+                         + escapar(", ".join(parametrica["asignacion"])) + ', con parámetros reales):</div>')
+                    tex(vector_tex(incognitas) + " = " + suma, bloque=True, clases="formula-ancha marcado-caja")
+                    lista_pasos(datos["general"]).style("margin-top:6px")
                 else:
                     html('<div class="r-valor" style="font-size:20px">Sin solución</div>')
+                    if datos["clasificacion"]["contradiccion"]:
+                        html(f'<div class="contradiccion mono">{escapar(datos["clasificacion"]["contradiccion"])}</div>')
                 html(f'<div class="r-detalle">{escapar(datos["clasificacion"]["texto"])}</div>')
 
             # 2) Forma matricial y determinante
@@ -135,9 +167,12 @@ def construir():
                                        "Como det(A) = 0, A no es invertible: el sistema tiene infinitas soluciones o "
                                        "ninguna.")
                     else:
-                        explicacion = (f"A no es cuadrada ({datos['m']} × {datos['n']}): se decide por el rango. "
-                                       f"rango(A) = {datos['clasificacion']['rango']}, incógnitas = {datos['n']}.")
+                        explicacion = (f"A no es cuadrada ({datos['m']} × {datos['n']}): no tiene determinante y se "
+                                       "decide por el rango (Rouché-Frobenius).")
                     html(f'<div class="texto-suave">{escapar(explicacion)}</div>')
+                    c = datos["clasificacion"]
+                    tex(rf"\operatorname{{rango}}(A) = {c['rango_a']},\quad \operatorname{{rango}}([A|B]) = {c['rango_ab']},"
+                        rf"\quad n = {datos['n']}", bloque=True)
 
             # 3) Comprobacion
             if datos["verificacion"]:
@@ -169,17 +204,28 @@ def construir():
 
     def resolver():
         try:
+            ignoradas = []
             if e["modo"] == "ecuaciones":
-                datos_matriz, _, _, nombres = parse_ecuaciones(e["texto"])
+                datos_matriz, _, _, nombres, ignoradas = parse_ecuaciones_detalle(e["texto"])
             else:
                 datos_matriz = e["matriz"]
                 nombres = [f"x{j + 1}" for j in range(len(datos_matriz[0]) - 1)]
-            resultado.refresh(resolver_sistema(datos_matriz, e["metodo"], nombres))
+            datos = resolver_sistema(datos_matriz, e["metodo"], nombres)
+            datos["ignoradas"] = ignoradas
+            resultado.refresh(datos)
         except ValueError as error:
             resultado.refresh(error=str(error))
 
     with caja("auto-animar"):
         resultado()
+
+    def cargar(texto):
+        """Escribe un sistema y lo resuelve (Jacobi y Gauss-Seidel lo usan cuando no convergen)."""
+        e.update(modo="ecuaciones", texto=texto)
+        entrada.refresh()
+        resolver()
+
+    return SimpleNamespace(cargar=cargar)
 
 
 def texto_desde_matriz(matriz):

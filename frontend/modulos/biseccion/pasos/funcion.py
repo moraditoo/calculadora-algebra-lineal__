@@ -130,8 +130,8 @@ def construir(vista):
 def ejemplos_resueltos(vista):
     """Ejemplos ya preparados en tarjetas compactas: un clic los resuelve; el icono de la
     grafica solo los carga para elegir el intervalo."""
-    subtitulo("Ejemplos resueltos")
-    with caja("rejilla ejemplos-compactos") as rejilla:
+    plegable = desplegable(f"Ejemplos resueltos ({len(vista.EJEMPLOS)}) · un clic los resuelve").style("margin-top:14px")
+    with plegable, caja("rejilla ejemplos-compactos") as rejilla:
         for ejemplo in vista.EJEMPLOS:
             with caja("ejemplo-compacto") as tarjeta_ejemplo:
                 html(f'<div class="ejemplo-titulo">{escapar(ejemplo["titulo"])}</div>'
@@ -142,8 +142,9 @@ def ejemplos_resueltos(vista):
                     'title="Solo graficar"')
                 graficar.on("click.stop", lambda ej=ejemplo: vista.cargar_ejemplo(ej))
             tarjeta_ejemplo.on("click", lambda ej=ejemplo: vista.cargar_ejemplo(ej, resolver=True))
-    vista.pasos_guia.append((rejilla, "Ejemplos resueltos",
-                             "Un clic resuelve el ejemplo y va a las iteraciones; el icono de la gráfica solo lo carga."))
+    vista.pasos_guia.append((plegable.detalles, "Ejemplos resueltos",
+                             "Ábralo para ver los ejemplos. Un clic resuelve el ejemplo y va a las iteraciones; el "
+                             "icono de la gráfica solo lo carga."))
 
 
 def texto_ejemplo(ejemplo):

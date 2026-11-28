@@ -248,6 +248,9 @@ FORMULAS = {
     "biseccion": "c = (a + b) / 2",
     "regla_falsa": "c = b − f(b)·(a − b) / [f(a) − f(b)]",
     "iterativos": "xᵢ⁽ᵏ⁺¹⁾ = [bᵢ − Σ aᵢⱼ xⱼ] / aᵢᵢ",
+    "gauss_jordan": "[A | B] → [I | X]",
+    "gauss": "[A | B] → [U | c] y sustitución hacia atrás",
+    "pivote": "pivote = máx |aᵢₖ| de la columna",
 }
 
 

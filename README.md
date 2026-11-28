@@ -17,18 +17,64 @@ Se abre el navegador en http://localhost:8080.
 
 | Grupo | Módulo |
 | --- | --- |
-| Métodos numéricos | Método de Bisección · Método de Regla Falsa · Newton-Raphson · Método de la Secante |
-| Álgebra lineal | Sistemas lineales (Gauss-Jordan, Gauss, pivoteo) · Jacobi y Gauss-Seidel · Vectores Rⁿ · Matrices |
+| Sistemas de ecuaciones | Gauss-Jordan · Eliminación de Gauss · Gauss con pivoteo · Jacobi y Gauss-Seidel |
+| Matrices y vectores | Matrices · Vectores Rⁿ |
+| Métodos cerrados | Bisección · Regla falsa |
+| Métodos abiertos | Newton-Raphson · Secante |
 | Sistemas numéricos | Conversor de bases · Números romanos |
+
+La barra lateral se desplaza por dentro cuando no cabe en la pantalla (el vidrio cubre siempre toda la barra).
+
+## Escribir los ejercicios tal como vienen
+
+Todos los módulos aceptan el texto copiado del enunciado: se ignoran las líneas del enunciado («1. Resuelva el
+sistema…», «Se solicita: …»), la numeración (`1.`, `(2)`, `Ec. 1:`) y las etiquetas al final (`(3)`). También se
+corrige lo que se desordena al copiar de un PDF:
+
+- Subíndices al final de la línea: `2x1 + x − x + 3x = 8 ₂ ₃ ₄` → `2x₁ + x₂ − x₃ + 3x₄ = 8`.
+- Coeficientes entre paréntesis: `(1/2)x₂`, `−(3/4)y`.
+- Exponentes perdidos: `e(−x)` → e^(−x) (se avisa la lectura), `x.e(−x)` → x·e^(−x), `e⁽¹ᐟˣ⁾` → e^(1/x).
+- Matrices: `[ -4 5 -4 5 ]` por línea, `A = [[1, −2, 3], [0, 4, 5]]`, coma decimal (`1,5 2`). Si se pega el
+  enunciado de una operación, «Calcule 2A + B y A − 3B» se usa como la lista de operaciones.
+- Vectores: `V1 = (1, 2, 0), v = (0, 1, 3) …`.
+
+Si una celda está vacía o mal escrita, el error dice en qué fila y columna está.
+
+## ¿Sirve este método? (recomendaciones)
+
+Antes y después de iterar, cada método de raíces revisa si puede resolver la ecuación
+(`backend/metodos_numericos/recomendador.py`) y, si no, recomienda otro con un botón que lo abre ya resuelto:
+
+- **Bisección y regla falsa** necesitan f(a)·f(b) < 0. Si la curva solo toca el eje (raíz doble o √g = 0 en el borde
+  del dominio) lo explica y propone Newton-Raphson o, si f = √g, resolver **g(x) = 0**, que sí cambia de signo
+  (ejercicios 46 y 49). Si el [a, b] escrito no cumple Bolzano, indica un intervalo que sí sirve.
+- **Newton-Raphson y secante**: si divergen, salen del dominio o f'(x) = 0, recomiendan bisección o regla falsa en el
+  intervalo con cambio de signo más cercano (allí la convergencia está garantizada).
+- **Regla falsa lenta** (avanza por un solo lado) o muchas iteraciones: compara con Newton-Raphson y sugiere la
+  variante modificada.
+- **Jacobi y Gauss-Seidel**: si ninguno converge, un botón resuelve el mismo sistema por Gauss-Jordan.
+
+Las gráficas de matplotlib se generan solo cuando se ven (la de cada iteración después de mostrar los cálculos y las
+de la conclusión al abrir el paso 5), así que graficar y resolver son inmediatos.
+
+## Resaltado de resultados
+
+El resultado principal de cada módulo (solución, det(A), raíz, relación de dependencia…) lleva un trazo de marcador
+amarillo y las cajas de resultado (A⁻¹, A + B…) una barra amarilla a la izquierda. Se apaga y enciende desde la barra
+lateral con **Resaltar resultados**.
 
 ## Sistemas de ecuaciones lineales
 
-Se escribe el sistema tal como viene en el ejercicio, una ecuación por línea (`-3x - y + 4z + 5w = -6`), o la matriz
-aumentada [A | B]. Acepta x, y, z, w (en ese orden) o x1, x2… / x₁, x₂…, fracciones, decimales, variables en los dos
-lados y signos copiados de un PDF (−). El resultado muestra primero lo importante:
+Cada método es un módulo de la barra lateral (Gauss-Jordan, Eliminación de Gauss y Gauss con pivoteo parcial), con
+cualquier cantidad de ecuaciones e incógnitas. Se escribe el sistema tal como viene en el ejercicio, una ecuación por línea (`-3x - y + 4z + 5w = -6`), o la matriz
+aumentada [A | B]. Acepta x, y, z, w (en ese orden) o x1, x2… / x₁, x₂…, fracciones (también entre paréntesis:
+`(1/2)x₂`), decimales, variables en los dos lados y signos copiados de un PDF (−). El resultado muestra primero lo importante:
 
-1. **Solución** con números animados (o la solución general si hay infinitas, o "sin solución").
-2. **Forma matricial A·X = B** dibujada con KaTeX y **det(A)**: si det(A) ≠ 0 la solución es única.
+1. **Solución** con números animados y, si hay fracciones, también con 8 decimales. Con infinitas soluciones se da
+   la **forma paramétrica** X = Xp + t·v₁ + s·v₂ (las variables libres se llaman t, s…); sin solución se muestra la
+   **fila contradictoria** (0 = c).
+2. **Forma matricial A·X = B** dibujada con KaTeX, **det(A)** si A es cuadrada y **rango(A)** y **rango([A|B])**
+   (Rouché-Frobenius), que deciden también los sistemas rectangulares (más o menos ecuaciones que incógnitas).
 3. **Comprobación** sustituyendo en cada ecuación original.
 4. **Procedimiento** (plegado): cada operación por fila con la fila que cambió resaltada.
 
@@ -59,9 +105,18 @@ x₄⁽¹⁾ de Gauss-Seidel es 0.878864, no 0.751591).
 ## Matrices
 
 Operaciones: **A⁻¹ y det(A)** (en una sola pasada de Gauss-Jordan sobre [A | I]; justifica la inversa con
-det(A) ≠ 0 y comprueba A·A⁻¹ = I), det(A) por LU o cofactores, Aᵀ, c·A, (A⁻¹)⁻¹, x = A⁻¹b, A + B, A − B y A × B.
+det(A) ≠ 0, comprueba A·A⁻¹ = I y da A⁻¹ también con 8 decimales), det(A) por LU o cofactores, Aᵀ, c·A, (A⁻¹)⁻¹,
+x = A⁻¹b, A + B, A − B, A × B y **expresiones** con varias matrices rectangulares: se definen como en el ejercicio
+(`A = [[1, −2, 3], [0, 4, 5]]`, una por línea) y se piden varias operaciones a la vez (`2A + B, A − 3B, A + B + C`).
 El tamaño se cambia con − y + (hasta 8 × 8) y la matriz se puede **pegar como texto** tal como viene en el ejercicio
 (`[ -4 5 -4 5 ]` por fila). Las matrices del resultado se dibujan con fracciones (KaTeX) y el procedimiento queda plegado.
+
+## Vectores e independencia lineal
+
+Además de suma, resta, c·v y combinación lineal, **¿Son linealmente independientes?** plantea α₁v₁ + … + αₖvₖ = 0,
+reduce la matriz con los vectores como columnas y decide por el rango. Si son dependientes da una relación no trivial
+con coeficientes enteros (2v₁ + v₂ − v₃ = 0), despeja un vector en función de los otros y la comprueba componente por
+componente. Los vectores se pueden pegar como en el ejercicio: `v1 = (1, 2, 0), v2 = (0, 1, 3)`.
 
 ## Método de Bisección
 
@@ -71,7 +126,7 @@ El tamaño se cambia con − y + (hasta 8 × 8) y la matriz se puede **pegar com
 4. **Iteraciones:** cada iteración se explica (punto medio, f(c), signos, error, decisión) con su gráfica y la tabla completa.
 5. **Conclusión:** iteraciones realizadas, solución y error, más las comprobaciones del algoritmo.
 
-En el paso 1 hay **ejemplos resueltos** (clase, polinomios, e⁻ˣ − x, cos x − x, √3, ln x, tres raíces, Wallis y tan x con asíntotas): un clic los resuelve y va directo a las iteraciones; el icono de la gráfica solo los carga.
+En el paso 1 hay **ejemplos resueltos** (plegados para que no ocupen espacio) (clase, polinomios, e⁻ˣ − x, cos x − x, √3, ln x, tres raíces, Wallis y tan x con asíntotas): un clic los resuelve y va directo a las iteraciones; el icono de la gráfica solo los carga.
 
 El botón **Guía paso a paso** resalta cada parte de la pantalla y explica para qué sirve.
 
@@ -154,8 +209,8 @@ backend/                        Lógica y cálculos (no tiene nada de interfaz)
     sistemas.py                 Gauss, pivoteo parcial y Gauss-Jordan (un solo recorrido), clasificación y comprobación
     iterativos.py               Jacobi y Gauss-Seidel: dominancia, reordenamiento, radio espectral e iteraciones
     parser_ecuaciones.py        Lee sistemas escritos como texto (x, y, z, w o x1, x2…)
-    vectores.py                 Operaciones en Rⁿ y combinación lineal
-    matrices.py                 Inversa con det(A), determinante (cofactores y LU), x = A⁻¹b...
+    vectores.py                 Operaciones en Rⁿ, combinación lineal e independencia lineal
+    matrices.py                 Inversa con det(A), determinante (cofactores y LU), x = A⁻¹b, expresiones 2A + B...
   sistemas_numericos/
     conversor.py                Conversión entre bases
     romanos.py                  Aritmética y conversión de números romanos
@@ -167,6 +222,7 @@ backend/                        Lógica y cálculos (no tiene nada de interfaz)
     newton_raphson.py           Método de Newton-Raphson
     secante.py                  Método de la secante
     vista_rapida.py             Rango y raíces aproximadas para la pantalla principal
+    recomendador.py             ¿Sirve el método elegido? Si no, qué método usar (y √g = 0 ⇔ g = 0)
     graficas.py                 Gráficas con matplotlib
 
 frontend/                       Interfaz gráfica en Python (NiceGUI)
@@ -185,7 +241,7 @@ frontend/                       Interfaz gráfica en Python (NiceGUI)
     biseccion/                  Vista, estado, ejemplos resueltos y un archivo por paso (pasos/)
     regla_falsa/                Hereda la vista de bisección; solo cambia ejemplos, iteraciones, variante y algoritmo
     abiertos/                   Newton-Raphson y secante: heredan la vista de bisección (derivada, x₀, tabla, conclusión)
-    ecuaciones.py               Sistemas lineales
+    ecuaciones.py               Sistemas lineales (un módulo por método: Gauss-Jordan, Gauss y pivoteo)
     iterativos.py               Jacobi y Gauss-Seidel
     vectores.py · conversor.py · romanos.py
     matrices/                   Vista y dibujo de la expansión por cofactores

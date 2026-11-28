@@ -11,7 +11,7 @@ from itertools import permutations
 
 import numpy as np
 
-from .fracciones import parse_frac
+from .fracciones import a_fracciones, parse_frac
 from .parser_ecuaciones import nombre_bonito, nombre_latex
 
 METODOS = {"jacobi": "Jacobi", "gauss_seidel": "Gauss-Seidel"}
@@ -47,8 +47,8 @@ def coeficiente(valor):
 # ----------------------------------------------------------------------
 def leer_sistema(A_texto, b_texto):
     try:
-        A = np.array([[float(parse_frac(v)) for v in fila] for fila in A_texto], dtype=float)
-        b = np.array([float(parse_frac(v)) for v in b_texto], dtype=float)
+        A = np.array([[float(v) for v in fila] for fila in a_fracciones(A_texto, "A")], dtype=float)
+        b = np.array([float(fila[0]) for fila in a_fracciones([[v] for v in b_texto], "b")], dtype=float)
     except ValueError as error:
         raise ValueError(str(error)) from None
     if A.ndim != 2 or A.shape[0] != A.shape[1]:
@@ -76,7 +76,8 @@ def leer_inicial(texto, n):
 
 def leer_tolerancia(texto):
     try:
-        tolerancia = float(str(texto).replace("−", "-").replace("^", "e").replace("10e", "1e"))
+        limpio = str(texto).replace("−", "-").replace("(", "").replace(")", "").replace(" ", "")
+        tolerancia = float(limpio.replace("^", "e").replace("10e", "1e"))
     except ValueError:
         raise ValueError("La tolerancia debe ser un número positivo, por ejemplo 0.000001 o 1e-6.") from None
     if not 0 < tolerancia < 1:

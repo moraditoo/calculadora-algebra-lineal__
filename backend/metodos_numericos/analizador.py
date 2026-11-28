@@ -34,7 +34,7 @@ CONSTANTES = {"pi": math.pi, "e": math.e}
 # Nombres ordenados de mayor a menor longitud: "exp" se reconoce antes que "e"
 _NOMBRES = sorted(list(FUNCIONES) + list(CONSTANTES), key=len, reverse=True)
 
-_SUPERINDICES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ˣ", "0123456789-+x")
+_SUPERINDICES = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ˣ⁽⁾ᐟ", "0123456789-+x()/")
 _PRECEDENCIA = {"+": 1, "-": 1, "*": 2, "/": 2}
 
 # Notacion de funcion inversa del cuaderno: sen⁻¹ x = arcsen x, tan⁻¹ x = arctan x.
@@ -78,14 +78,24 @@ def normalizar(texto):
                          ("÷", "/"), ("**", "^"), ("√", "sqrt"), ("π", "pi"),
                          ("[", "("), ("]", ")"), ("{", "("), ("}", ")")):
         t = t.replace(viejo, nuevo)
-    # Superindices: x² -> x^2,  x⁻¹ -> x^-1,  eˣ -> e^(x),  e⁻ˣ -> e^(-x)  (como se copian de un PDF)
+    # Superindices: x² -> x^2,  x⁻¹ -> x^-1,  eˣ -> e^(x),  e⁻ˣ -> e^(-x),  e⁽¹ᐟˣ⁾ -> e^(1/x)  (copiados de un PDF)
     def _exponente(m):
         exponente = m.group(0).translate(_SUPERINDICES)
-        return "^(" + exponente + ")" if "x" in exponente else "^" + exponente
-    t = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ˣ]+", _exponente, t)
+        if exponente.startswith("(") and exponente.endswith(")"):
+            return "^" + exponente
+        return "^(" + exponente + ")" if re.search(r"[x/()]", exponente) else "^" + exponente
+    t = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ˣ⁽⁾ᐟ]+", _exponente, t)
     # Coma decimal entre digitos: 0,5 -> 0.5
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)
+    # Punto como signo de multiplicacion entre letras: x.e^(-x) -> x*e^(-x)  (2.5 sigue siendo decimal)
+    t = re.sub(r"(?<=[a-z)])\.(?=\s*[a-z(])", "*", t)
+    # Al copiar del PDF se pierde el superindice: e(−x) -> e^(−x),  e (1/x) -> e^(1/x)
+    t = _E_PARENTESIS.sub("e^(", t)
     return t
+
+
+# 'e' suelta (no dentro de un nombre como sec) seguida de un parentesis
+_E_PARENTESIS = re.compile(r"(?<![a-z])e\s*\(")
 
 
 def _sugerencia(palabra):
@@ -1441,6 +1451,9 @@ class Funcion:
         for nombre, inversa in self._inversas:
             self.avisos.append(f"{nombre}⁻¹(x) se tomó como {inversa}(x), la función inversa (no como 1/{nombre}(x)). "
                                f"Para 1/{nombre}(x) escriba ({nombre} x)^(-1).")
+        if self.texto and _E_PARENTESIS.search(self.texto.lower()):
+            self.avisos.append("e(…) se tomó como e^(…), la potencia de e (así queda al copiar eˣ de un PDF). "
+                               "Para multiplicar por e escriba e*(…).")
         if exigir_x and not any(self.evaluar(x) is not None for x in _PUNTOS_DOMINIO):
             self.avisos.append("f(x) no da un número real en ningún punto probado entre −10⁶ y 10⁶ "
                                "(por ejemplo ln o √ de algo siempre negativo): revise la función.")

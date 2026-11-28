@@ -3,7 +3,8 @@
 from nicegui import ui
 
 from backend.metodos_numericos import biseccion as metodo
-from ....componentes import aviso, boton, caja, campo, html, subtitulo, tarjetas_opcion
+from backend.metodos_numericos import recomendador
+from ....componentes import aviso, boton, caja, campo, html, recomendaciones, subtitulo, tarjetas_opcion
 from ....formato import con_signo, escapar
 from ..estado import CRITERIOS
 from . import decimales
@@ -85,6 +86,8 @@ def construir(vista):
             detalle += f'{escapar(v["continuidad"])}<br>'
         caja_bolzano = aviso(f"{detalle}{escapar(v['mensaje'])}", "exito" if v["valido"] else "error", es_html=True)
         caja_bolzano.style("margin-top:14px")
+        if not v["valido"]:
+            recomendaciones(recomendador.bolzano_fallido(vista.PREFIJO, f, e.tabulacion), vista.seguir_recomendacion)
         vista.pasos_guia.append((caja_bolzano, "Teorema de Bolzano",
                                  "Si f(a) y f(b) tienen signos opuestos, hay al menos una raíz entre a y b."))
 

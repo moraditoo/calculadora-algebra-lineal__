@@ -1,13 +1,14 @@
 # frontend/modulos/vectores.py
 # Operaciones con vectores de Rⁿ y combinacion lineal.
+
 from matplotlib.figure import Figure
 from nicegui import ui
 
-from backend.algebra_lineal.vectores import OperacionesVectores
+from backend.algebra_lineal.vectores import OperacionesVectores, leer_vectores
 from backend.metodos_numericos.graficas import ACENTO, SUAVE, TINTA, a_svg
 from .. import guia
-from ..componentes import (aviso, boton, caja, campo, encabezado, entero, html, imagen, lista_pasos, matriz,
-                           resaltado, selector, subtitulo, tarjeta)
+from ..componentes import (area_texto, aviso, boton, caja, campo, desplegable, encabezado, entero, html, imagen,
+                           lista_pasos, matriz, matriz_tex, resaltado, selector, subtitulo, tarjeta, tex)
 from ..formato import escapar
 
 VERDE = "#8e8e93"  # segundo vector en gris medio
@@ -49,7 +50,7 @@ def grafica_r2(vectores, paralelogramo=False):
 
 def construir():
     estado = {"n": "3", "k": "2", "vectores": [["1", "-2", "-5"], ["2", "5", "6"]], "b": [["7"], ["4"], ["-3"]],
-              "escalar": "5", "a": 0, "b_idx": 1}
+              "escalar": "5", "a": 0, "b_idx": 1, "texto": "v1 = (1, 2, 0), v2 = (0, 1, 3), v3 = (2, 5, 3)"}
     objetivos = {}
 
     with tarjeta():
@@ -61,9 +62,17 @@ def construir():
                        (objetivos.get("operaciones"), "Operaciones", "Suma, resta, producto por escalar o combinación lineal."),
                    ]))
         with caja("fila") as objetivos["dimensiones"]:
-            campo("Dimensión n", estado["n"], lambda v: estado.update(n=v), ancho="110px")
-            campo("Cantidad k", estado["k"], lambda v: estado.update(k=v), ancho="110px")
+            entrada_n = campo("Dimensión n", estado["n"], lambda v: estado.update(n=v), ancho="110px")
+            entrada_k = campo("Cantidad k", estado["k"], lambda v: estado.update(k=v), ancho="110px")
             boton("Reconstruir cuadrícula", lambda: reconstruir(), icono="grid_on")
+
+        with desplegable("Pegar vectores como en el ejercicio").style("margin-top:12px"):
+            area_texto(estado["texto"], lambda v: estado.update(texto=v), filas=2)
+            html('<div class="texto-suave nota-entrada">Por ejemplo: v1 = (1, 2, 0), v2 = (0, 1, 3), v3 = (2, 5, 3). '
+                 'Llena la cuadrícula con esos vectores.</div>')
+            with caja("fila").style("margin-top:8px; gap:8px"):
+                boton("Usar estos vectores", lambda: pegar(), icono="content_paste")
+                boton("Usar y ver si son independientes", lambda: pegar("independencia"), icono="rule")
 
         @ui.refreshable
         def cuadricula():
@@ -109,6 +118,8 @@ def construir():
                 campo("Escalar c", estado["escalar"], lambda v: estado.update(escalar=v), ancho="100px")
                 boton("c · A", lambda: operar("escalar"))
                 boton("¿b es combinación lineal?", lambda: operar("combinacion"), icono="help_outline", principal=True)
+                boton("¿Son linealmente independientes?", lambda: operar("independencia"), icono="rule",
+                      principal=True)
 
         operaciones()
 
@@ -119,7 +130,9 @@ def construir():
         if not datos:
             return
         with tarjeta("escalonado"):
-            if op == "combinacion":
+            if op == "independencia":
+                resultado_independencia(datos)
+            elif op == "combinacion":
                 resaltado("Combinación lineal",
                           "Sí, b es combinación lineal" if datos["es_combinacion"] else "No, b no es combinación lineal",
                           detalle=escapar(datos["detalles"]))
@@ -147,11 +160,64 @@ def construir():
                     subtitulo("Representación geométrica en R²")
                     imagen(grafica_r2(dibujo, paralelogramo=op == "suma")).style("max-width:640px")
 
+    def resultado_independencia(d):
+        indice = "".join(chr(0x2080 + int(c)) for c in str(d["k"]))
+        with caja("resaltado").style("display:block"):
+            html('<div class="r-etiqueta">Independencia lineal</div>'
+                 f'<div class="r-valor" style="font-size:22px">{"Independientes" if d["independiente"] else "Dependientes"}'
+                 f'</div><div class="r-detalle">{escapar(d["conclusion"])} rango = {d["rango"]}, '
+                 f'vectores = {d["k"]}.</div>')
+            if d["relacion"]:
+                html('<div class="r-detalle">Relación no trivial:</div>'
+                     f'<div class="relacion-vectores mono"><span class="marcador">{escapar(d["relacion"])}</span></div>'
+                     f'<div class="r-detalle">Despejando: <b class="mono">{escapar(d["despeje"])}</b></div>')
+        with caja("rejilla dos").style("margin-top:12px"):
+            with caja("caja"):
+                subtitulo(f"Matriz [v₁ … v{indice}] ({d['n']} × {d['k']})").style("margin-top:0")
+                tex(matriz_tex(d["matriz"]), bloque=True, clases="formula-ancha")
+            with caja("caja"):
+                subtitulo("Justificación").style("margin-top:0")
+                lista_pasos(d["justificacion"])
+        if d["verificacion"]:
+            subtitulo("Comprobación de la relación")
+            lista_pasos(d["verificacion"])
+        with desplegable(f"Reducción del sistema homogéneo ({len(d['pasos_matriz']) - 1} operaciones)").style(
+                "margin-top:12px"):
+            with caja("rejilla dos"):
+                for descripcion, mat in d["pasos_matriz"]:
+                    corte = len(mat[0]) - 1
+                    with caja("caja"):
+                        html(f'<div class="titulo-paso">{escapar(descripcion)}</div>')
+                        matriz(mat, corte=corte, compacta=True)
+
+    def pegar(op=None):
+        try:
+            vectores = leer_vectores(estado["texto"])
+        except ValueError as error:
+            resultado.refresh(error=str(error))
+            return
+        if len(vectores) > 10 or len(vectores[0]) > 10:
+            resultado.refresh(error="Como máximo 10 vectores de 10 componentes.")
+            return
+        estado.update(vectores=vectores, n=str(len(vectores[0])), k=str(len(vectores)), a=0,
+                      b_idx=1 if len(vectores) > 1 else 0)
+        estado["b"] = [[estado["b"][j][0] if j < len(estado["b"]) else "0"] for j in range(len(vectores[0]))]
+        entrada_n.set_value(estado["n"])
+        entrada_k.set_value(estado["k"])
+        cuadricula.refresh()
+        operaciones.refresh()
+        if op:
+            operar(op)
+        else:
+            resultado.refresh()
+
     def operar(op):
         vectores = estado["vectores"]
         v1, v2 = vectores[estado["a"]], vectores[estado["b_idx"]]
         try:
-            if op == "suma":
+            if op == "independencia":
+                datos = OperacionesVectores.independencia_lineal(vectores)
+            elif op == "suma":
                 datos = OperacionesVectores.suma(v1, v2)
             elif op == "resta":
                 datos = OperacionesVectores.resta(v1, v2)
@@ -164,3 +230,4 @@ def construir():
             resultado.refresh(error=str(error))
 
     resultado()
+

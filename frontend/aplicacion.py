@@ -6,8 +6,7 @@ from nicegui import ui
 
 from .componentes import caja, html
 from .formato import escapar
-from .modulos import (abiertos, biseccion, conversor, ecuaciones, inicio, iterativos, matrices, regla_falsa, romanos,
-                      vectores)
+from .modulos import abiertos, biseccion, conversor, ecuaciones, inicio, iterativos, matrices, regla_falsa, romanos, vectores
 
 
 class Modulo(NamedTuple):
@@ -21,36 +20,48 @@ class Modulo(NamedTuple):
     claves: str = ""  # palabras extra para el buscador
 
 
-# Registro de modulos por grupo
+# Registro de modulos por grupo (en este orden aparecen en la barra lateral y en el inicio)
 GRUPOS = [
-    ("Métodos abiertos", [
-        Modulo("newton", "Método de Newton-Raphson", "Newton-Raphson", "trending_up", abiertos.construir_newton, False,
-               "Desde x₀ sigue la recta tangente. Calcula f'(x) automáticamente.",
-               "tangente derivada abierto raiz ecuacion"),
-        Modulo("secante", "Método de la Secante", "Secante", "insights", abiertos.construir_secante, False,
-               "Con x₀ y x₁ traza la recta secante, sin necesitar la derivada.",
-               "secante abierto raiz ecuacion dos puntos"),
+    ("Sistemas de ecuaciones", [
+        Modulo("gauss_jordan", "Gauss-Jordan", "Gauss-Jordan", "functions",
+               lambda: ecuaciones.construir("gauss_jordan"), False,
+               "Lleva [A | B] a la forma escalonada reducida. Solución única, infinitas (forma paramétrica) o ninguna.",
+               "sistema ecuaciones lineal gauss jordan reducida rectangular parametrica rango"),
+        Modulo("gauss", "Eliminación de Gauss", "Eliminación de Gauss", "stairs",
+               lambda: ecuaciones.construir("gauss"), False,
+               "Escalona [A | B] y despeja con sustitución hacia atrás.",
+               "sistema ecuaciones lineal gauss escalonada sustitucion atras"),
+        Modulo("pivote", "Gauss con pivoteo parcial", "Gauss con pivoteo", "swap_vert",
+               lambda: ecuaciones.construir("pivote"), False,
+               "Como Gauss, pero sube la fila con el pivote de mayor |valor| (menos error de redondeo).",
+               "sistema ecuaciones lineal pivote parcial pivoteo"),
+        Modulo("iterativos", "Jacobi y Gauss-Seidel", "Jacobi y Gauss-Seidel", "autorenew", iterativos.construir, False,
+               "Métodos iterativos para A·x = b: tabla de iteraciones, paso a paso, gráficas y convergencia.",
+               "jacobi gauss seidel iterativo dominancia diagonal convergencia"),
+    ]),
+    ("Matrices y vectores", [
+        Modulo("matrices", "Matrices", "Matrices", "grid_on", matrices.construir, False,
+               "Determinante e inversa (con comprobación), LU, cofactores, producto, x = A⁻¹b y 2A + B.",
+               "determinante inversa cofactores lu producto suma resta expresion rectangular"),
+        Modulo("vectores", "Vectores Rⁿ", "Vectores Rⁿ", "north_east", vectores.construir, False,
+               "Operaciones con vectores, combinación lineal e independencia lineal (rango y relación).",
+               "combinacion lineal independencia dependencia rango"),
     ]),
     ("Métodos cerrados", [
         Modulo("biseccion", "Método de Bisección", "Bisección", "my_location", biseccion.construir, False,
                "Encierra la raíz en [a, b] y lo parte a la mitad hasta que el error sea menor que E.",
-               "biseccion cerrado intervalo bolzano raiz"),
+               "biseccion cerrado intervalo bolzano raiz no lineal"),
         Modulo("regla_falsa", "Método de Regla Falsa", "Regla falsa", "timeline", regla_falsa.construir, False,
                "Une (a, f(a)) y (b, f(b)) con una recta y usa su corte con el eje x. Incluye la variante modificada.",
-               "falsa posicion cerrado intervalo raiz"),
+               "falsa posicion regula falsi cerrado intervalo raiz no lineal"),
     ]),
-    ("Álgebra lineal", [
-        Modulo("ecuaciones", "Sistemas de ecuaciones lineales", "Sistemas lineales", "functions", ecuaciones.construir,
-               False, "Resuelve A·X = B por Gauss-Jordan, Gauss o pivoteo, con fracciones exactas y det(A).",
-               "gauss jordan pivote sistema ecuaciones"),
-        Modulo("iterativos", "Jacobi y Gauss-Seidel", "Jacobi y Gauss-Seidel", "autorenew", iterativos.construir, True,
-               "Métodos iterativos para A·x = b: tabla de iteraciones, paso a paso, gráficas y convergencia.",
-               "jacobi gauss seidel iterativo dominancia diagonal convergencia"),
-        Modulo("vectores", "Vectores Rⁿ", "Vectores Rⁿ", "north_east", vectores.construir, False,
-               "Operaciones con vectores y si b es combinación lineal de ellos.", "combinacion lineal"),
-        Modulo("matrices", "Matrices", "Matrices", "grid_on", matrices.construir, False,
-               "Determinante e inversa (con comprobación), LU, cofactores, producto y x = A⁻¹b.",
-               "determinante inversa cofactores lu producto"),
+    ("Métodos abiertos", [
+        Modulo("newton", "Método de Newton-Raphson", "Newton-Raphson", "trending_up", abiertos.construir_newton, False,
+               "Desde x₀ sigue la recta tangente. Calcula f'(x) automáticamente.",
+               "tangente derivada abierto raiz ecuacion no lineal"),
+        Modulo("secante", "Método de la Secante", "Secante", "insights", abiertos.construir_secante, False,
+               "Con x₀ y x₁ traza la recta secante, sin necesitar la derivada.",
+               "secante abierto raiz ecuacion dos puntos no lineal"),
     ]),
     ("Sistemas numéricos", [
         Modulo("conversor", "Conversor de bases", "Conversor de bases", "swap_horiz", conversor.construir, False,
@@ -66,6 +77,7 @@ METODOS_DE_RAICES = ("newton", "secante", "biseccion", "regla_falsa")
 class Aplicacion:
     def __init__(self):
         self.activo = INICIO
+        self.marcador = True   # trazo amarillo detras de los resultados
         self.vistas = {}       # id -> contenedor de la vista (se muestra u oculta)
         self.instancias = {}   # id -> objeto de la vista (para cargarle una funcion desde el inicio)
 
@@ -87,6 +99,10 @@ class Aplicacion:
                             self.instancias[modulo.id] = modulo.construir()
                         vista.set_visibility(modulo.id == self.activo)
                         self.vistas[modulo.id] = vista
+        # Los metodos de raices recomiendan otro metodo cuando el suyo no sirve: un boton lo abre ya resuelto
+        for id_metodo in METODOS_DE_RAICES:
+            self.instancias[id_metodo].abrir_metodo = self.abrir_recomendado
+        self.instancias["iterativos"].abrir_sistema = self.abrir_en_gauss_jordan
 
         self.buscador()
         # Ctrl + K (o Cmd + K) abre el buscador desde cualquier parte. Se evita que el navegador
@@ -108,7 +124,9 @@ class Aplicacion:
     # ------------------------------------------------------------------
     @ui.refreshable_method
     def menu(self):
-        with caja("vidrio lateral"):
+        # El vidrio va en .lateral y el desplazamiento en .lateral-interior: asi el fondo cubre toda la barra
+        # aunque haya mas modulos de los que caben en la pantalla
+        with caja("vidrio lateral"), caja("lateral-interior desplazable"):
             with caja("marca") as marca:
                 html("∑", "logo")
                 html("<h1>Calculadora</h1><p>Álgebra y métodos</p>", "nombre-marca")
@@ -123,7 +141,12 @@ class Aplicacion:
                 html(escapar(titulo), "grupo-menu")
                 for modulo in modulos:
                     self.item_menu(modulo.id, modulo.corto, modulo.icono, modulo.nuevo)
-            html('<div class="pie-menu">Funciona sin internet</div>')
+            with caja("pie-menu"):
+                html("Funciona sin internet")
+                interruptor = html(f'<span class="material-icons">{"border_color" if self.marcador else "format_color_reset"}'
+                                   f'</span>Resaltar: {"sí" if self.marcador else "no"}', "interruptor-marcador")
+                interruptor.props('title="Resaltar los resultados con un marcador amarillo"')
+                interruptor.on("click", self.alternar_marcador)
 
     def item_menu(self, id_modulo, nombre, icono, nuevo=False):
         item = caja("item-menu" + (" activo" if id_modulo == self.activo else "")).mark(f"menu-{id_modulo}")
@@ -149,6 +172,31 @@ class Aplicacion:
             "if (v) { v.classList.remove('entrar'); void v.offsetWidth; v.classList.add('entrar'); }"
             "document.querySelector('.contenido')?.scrollTo({top: 0, behavior: 'smooth'});"
         )
+
+    def alternar_marcador(self):
+        self.marcador = not self.marcador
+        ui.run_javascript(f"document.body.classList.toggle('sin-marcador', {'false' if self.marcador else 'true'})")
+        self.menu.refresh()
+
+    def abrir_en_gauss_jordan(self, texto):
+        """Jacobi y Gauss-Seidel no convergieron: el mismo sistema se resuelve por Gauss-Jordan."""
+        self.instancias["gauss_jordan"].cargar(texto)
+        self.elegir("gauss_jordan")
+
+    async def abrir_recomendado(self, id_metodo, texto, x_cercano=None, tolerancia=None):
+        """Un metodo de raices recomendo otro: se abre con la funcion cargada y, si hay de donde partir,
+        se resuelve de una vez (con la misma tolerancia)."""
+        vista = self.instancias[id_metodo]
+        if not await vista.abrir_con_funcion(texto, x_cercano):
+            return
+        if tolerancia:
+            vista.estado.tolerancia = tolerancia
+        # El error absoluto existe en los cuatro metodos y sirve aunque la raiz sea 0 (el relativo no)
+        vista.estado.criterio = "absoluto"
+        t = vista.estado.tabulacion
+        if t and t["intervalos"]:
+            await vista.resolver()
+        self.elegir(id_metodo)
 
     async def resolver_desde_inicio(self, id_modulo, texto, x_cercano=None):
         """La pantalla principal pide resolver una funcion o ecuacion con un metodo de raices."""

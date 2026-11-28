@@ -172,7 +172,9 @@ def _contar_cruces(ys):
     return cruces
 
 
-def tabular(f, x_min, x_max, subintervalos):
+def tabular(f, x_min, x_max, subintervalos, sugerir=True):
+    """Tabula f con paso h y ubica los intervalos con cambio de signo. Con sugerir=False no se revisa
+    con una rejilla fina si hay raices escondidas (lo usa buscar_rango para probar rangos rapido)."""
     x_min, x_max = leer_numero(x_min, "x mínimo"), leer_numero(x_max, "x máximo")
     n = int(leer_numero(subintervalos, "subintervalos"))
     if x_min >= x_max:
@@ -228,7 +230,8 @@ def tabular(f, x_min, x_max, subintervalos):
         "raices_exactas": [p["x"] for p in tabla if p["y"] == 0],
         "raices_que_tocan": raices_que_tocan,
         "puntos_indefinidos": sum(1 for p in tabla if p["y"] is None),
-        "subintervalos_sugeridos": _subintervalos_sugeridos(f, x_min, x_max, n, _contar_cruces(ys)),
+        "subintervalos_sugeridos": (_subintervalos_sugeridos(f, x_min, x_max, n, _contar_cruces(ys))
+                                    if sugerir else None),
     }
 
 
@@ -300,7 +303,7 @@ def buscar_rango(f):
         n = round((x_max - x_min) / h)
         if not 1 <= n <= MAX_SUBINTERVALOS:
             return None
-        t = tabular(f, x_min, x_max, n)
+        t = tabular(f, x_min, x_max, n, sugerir=False)
         # Cada raiz que cruza debe quedar sola en su propio intervalo
         dentro = [sum(1 for r in a_cubrir if iv["a"] <= r <= iv["b"]) for iv in t["intervalos"]]
         cubre = (all(k <= 1 for k in dentro)

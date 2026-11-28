@@ -25,7 +25,8 @@ def construir(vista):
             ("La solución", numero(r["raiz"], d), "raíz aproximada"),
             ("Error", numero(r["error_final"], d), f"{nombre_error} en la última iteración"),
         ):
-            html(f'<div class="c-titulo">{titulo}</div><div class="c-valor mono numero-nuevo">{escapar(valor)}</div>'
+            valor_html = f'<span class="marcador">{escapar(valor)}</span>' if titulo == "La solución" else escapar(valor)
+            html(f'<div class="c-titulo">{titulo}</div><div class="c-valor mono numero-nuevo">{valor_html}</div>'
                  f'<div class="c-pie">{escapar(pie)}</div>', "conclusion")
     vista.pasos_guia.append((tres, "Las tres conclusiones",
                              "Cuántas iteraciones se hicieron, cuál es la raíz aproximada y con qué error terminó."))

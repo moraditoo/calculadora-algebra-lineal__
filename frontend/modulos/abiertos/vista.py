@@ -107,8 +107,8 @@ class VistaAbierta(VistaBiseccion):
         return self._intervalo_de_valores(intervalos)
 
     async def _redibujar_grafica(self):
-        e = self.estado
-        e.grafica_general = await run.io_bound(graficas.grafica_funcion, e.funcion_lista(), e.tabulacion, e.intervalo_activo)
+        # La grafica estatica solo se usa en la conclusion (se genera al abrir el paso 5)
+        self.estado.grafica_general = None
 
     async def elegir_intervalo(self, intervalo):
         """Clic en una tarjeta: se marca el intervalo y se muestra su recomendacion (x0 no cambia)."""

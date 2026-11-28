@@ -2,7 +2,7 @@
 # Paso 2 de los metodos abiertos (debajo de los intervalos): el usuario elige x0 (y x1) mirando
 # la grafica. El programa NO lo elige solo: explica como hacerlo y da una recomendacion que el
 # usuario puede aceptar con un boton.
-from ....componentes import aviso, boton, caja, html, subtitulo
+from ....componentes import aviso, boton, caja, desplegable_html, html, subtitulo
 from ....formato import con_signo
 
 COMO_NEWTON = [
@@ -110,9 +110,10 @@ def panel(vista):
     subtitulo("Elija usted el valor inicial " + ("x₀ y x₁" if dos else "x₀"))
     with caja("caja").style("padding:14px 18px") as marco:
         pasos = COMO_SECANTE if dos else COMO_NEWTON
-        html('<div class="etiqueta" style="margin:0 0 4px">Cómo elegirlo</div>'
-             '<ol class="texto-suave" style="margin:0 0 10px 18px; line-height:1.65">'
-             + "".join(f"<li>{p}</li>" for p in pasos) + "</ol>")
+        # Plegado: ocupa mucho espacio y solo hace falta la primera vez
+        html(desplegable_html("¿Cómo elegirlo?", '<ol class="texto-suave" style="margin:6px 0 0 18px; '
+                              'line-height:1.65">' + "".join(f"<li>{p}</li>" for p in pasos) + "</ol>")).style(
+            "margin-bottom:10px")
         _estado_valores(vista, f)
 
         activo = next((iv for iv in t["intervalos"] if iv["numero"] == e.intervalo_activo), None)

@@ -65,6 +65,7 @@ class Estado:
     grafica_error: str | None = None
     graficas_iteracion: dict = field(default_factory=dict)
     iteracion_vista: int = 1
+    recomendaciones: list = field(default_factory=list)   # del recomendador (otro metodo si este falla)
 
     paso: int = 1
     _cache: tuple = (None, None, None)
@@ -127,5 +128,6 @@ class Estado:
         if tambien_grafica:
             self.tabulacion = self.grafica_general = self.intervalo_activo = self.vista_plano = None
         self.resultado = self.grafica_escalera = self.grafica_error = None
+        self.recomendaciones = []
         self.graficas_iteracion = {}
         self.iteracion_vista = 1

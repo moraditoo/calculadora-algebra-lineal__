@@ -11,8 +11,8 @@ from backend.algebra_lineal.fracciones import format_frac
 from backend.algebra_lineal.parser_ecuaciones import parse_ecuaciones
 from .. import guia
 from ..componentes import (area_texto, aviso, boton, caja, campo, cuadricula_entrada, desplegable, encabezado, grafica,
-                           html, matriz_tex, numero_vivo, redimensionar, segmentado, selector, selector_numero, subtitulo,
-                           tarjeta, tex, vector_tex)
+                           html, matriz_tex, numero_vivo, recomendaciones, redimensionar, segmentado, selector,
+                           selector_numero, subtitulo, tarjeta, tex, vector_tex)
 from ..formato import escapar
 from .ecuaciones import texto_desde_matriz
 
@@ -154,6 +154,14 @@ class VistaIterativos:
         self.entrada.refresh()
         await self.resolver()
 
+    abrir_sistema = None   # lo pone la aplicacion: abre Gauss-Jordan con el sistema escrito y lo resuelve
+
+    async def abrir_en_gauss_jordan(self):
+        if self.abrir_sistema is None:
+            return
+        texto = self.e["texto"] if self.e["modo"] == "ecuaciones" else texto_desde_matriz(self.e["matriz"])
+        self.abrir_sistema(texto)
+
     # ------------------------------------------------------------------
     # Calculo
     # ------------------------------------------------------------------
@@ -205,6 +213,14 @@ class VistaIterativos:
             with caja("rejilla dos" if len(r["resultados"]) == 2 else ""):
                 for res in r["resultados"].values():
                     self.tarjeta_metodo(res)
+            # Si ningun metodo iterativo llego a la solucion, un metodo directo si la da
+            if all(res["estado"] != "converge" for res in r["resultados"].values()):
+                recomendaciones([{
+                    "tipo": "advertencia",
+                    "texto": ("Los métodos iterativos no llegaron a la solución con esta tolerancia (convergen solo si "
+                              "ρ(T) < 1, y lento si ρ está cerca de 1). Un método directo la obtiene exacta, sin iterar."),
+                    "acciones": [{"etiqueta": "Resolver con Gauss-Jordan"}],
+                }], lambda _: self.abrir_en_gauss_jordan())
             self.comparacion()
             self.diagnostico()
             self.selector_vistas()

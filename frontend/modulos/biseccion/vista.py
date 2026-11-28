@@ -5,9 +5,10 @@
 from nicegui import run, ui
 
 from backend.metodos_numericos import biseccion as metodo
-from backend.metodos_numericos import graficas
+from backend.metodos_numericos import graficas, recomendador
+from backend.metodos_numericos.biseccion import leer_numero
 from ... import guia
-from ...componentes import caja, encabezado, html, numero_vivo, tarjeta
+from ...componentes import caja, encabezado, html, numero_vivo, recomendaciones, tarjeta
 from ...formato import con_signo, escapar, numero
 from .ejemplos import EJEMPLOS
 from .estado import NOMBRE_ERROR, PASOS, Estado
@@ -173,6 +174,8 @@ class VistaBiseccion:
             for titulo, valor, pie in datos:
                 # Recien calculado, el numero sube hasta su valor (CountUp)
                 valor_html = numero_vivo(valor) if recien else escapar(valor)
+                if titulo == "Raíz aproximada":
+                    valor_html = f'<span class="marcador">{valor_html}</span>'
                 elemento = html(f'<div class="k-titulo">{titulo}</div><div class="k-valor mono">{valor_html}</div>'
                                 f'<span class="chip azul">{escapar(pie)}</span>', "vidrio kpi")
                 if titulo == "Raíz aproximada":
@@ -182,7 +185,39 @@ class VistaBiseccion:
     def panel(self):
         with tarjeta("escalonado"):
             self.pasos_guia = []
+            # Si el metodo fallo o fue lento, la recomendacion va arriba de los pasos 3, 4 y 5
+            if self.estado.paso in (3, 4, 5) and self.estado.recomendaciones:
+                with caja().style("margin-bottom:14px"):
+                    recomendaciones(self.estado.recomendaciones, self.seguir_recomendacion)
             self.PASOS_DIBUJO[self.estado.paso](self)
+
+    # ------------------------------------------------------------------
+    # Recomendaciones: ¿sirve este metodo para esta ecuacion?
+    # ------------------------------------------------------------------
+    abrir_metodo = None   # lo pone la aplicacion: abrir_metodo(id, funcion, x) cambia de modulo y resuelve
+
+    def _valor_inicial(self):
+        """x de referencia para las recomendaciones (x0 en los abiertos, el centro de [a, b] en los cerrados)."""
+        e = self.estado
+        for texto in (getattr(e, "x0", ""), e.a, e.b):
+            try:
+                return leer_numero(texto, "x")
+            except ValueError:
+                continue
+        return None
+
+    def recomendaciones_paso2(self):
+        """Lo que se ve en la grafica: si este metodo puede o no resolver la ecuacion."""
+        f = self.estado.funcion_lista()
+        if f is None or self.estado.tabulacion is None:
+            return []
+        return recomendador.antes_de_iterar(self.PREFIJO, f, self.estado.tabulacion)
+
+    async def seguir_recomendacion(self, accion):
+        if self.abrir_metodo is None:
+            return
+        funcion = accion["funcion"] or self.estado.funcion_lista().texto
+        await self.abrir_metodo(accion["metodo"], funcion, accion["x"], self.estado.tolerancia)
 
     # ------------------------------------------------------------------
     # Navegacion entre pasos
@@ -202,7 +237,7 @@ class VistaBiseccion:
     def ir_a(self, numero_paso):
         if not self.disponible(numero_paso):
             motivo = "Primero escriba una función válida." if numero_paso == 2 else "Primero ejecute el método en el paso 3."
-            ui.notify(motivo, position="top", type="warning")
+            self.avisar(motivo, position="top", type="warning")
             return
         if numero_paso == self.estado.paso:
             return
@@ -210,6 +245,28 @@ class VistaBiseccion:
         self.reproductor.deactivate()
         self.barra_pasos.refresh()
         self.panel.refresh()
+        if numero_paso == 5 and self.estado.grafica_escalera is None:
+            with self.anclaje:
+                ui.timer(0.05, self._graficas_conclusion, once=True)
+
+    async def _graficas_conclusion(self):
+        """Graficas del paso 5 (recorrido, error y f(x) con la raiz), solo cuando se necesitan."""
+        e = self.estado
+        r, f = e.resultado, e.funcion_lista()
+        if not r or f is None or e.grafica_escalera is not None:
+            return
+        e.grafica_escalera = await run.io_bound(self.grafica_resumen, f, r)
+        e.grafica_error = await run.io_bound(graficas.grafica_error, r)
+        if e.tabulacion:
+            raiz = r["raiz"] if r["convergio"] or "a_inicial" in r else None
+            e.grafica_general = await run.io_bound(graficas.grafica_funcion, f, e.tabulacion, e.intervalo_activo, raiz)
+        if e.paso == 5 and e.resultado is r:
+            self.panel.refresh()
+
+    def avisar(self, mensaje, **opciones):
+        """ui.notify desde el anclaje (nunca se redibuja): el boton que pidio la accion pudo haberse borrado."""
+        with self.anclaje:
+            ui.notify(mensaje, **opciones)
 
     def refrescar(self):
         """Actualiza la barra de pasos y las tarjetas sin volver a dibujar el panel."""
@@ -230,7 +287,7 @@ class VistaBiseccion:
         e = self.estado
         f = e.funcion_lista()
         if f is None:
-            ui.notify(e.error_funcion or "La función no es válida.", type="negative", position="top")
+            self.avisar(e.error_funcion or "La función no es válida.", type="negative", position="top")
             return False
         e.aviso_rango = None
         if ajustar_rango or e.rango_automatico:
@@ -247,13 +304,13 @@ class VistaBiseccion:
         try:
             tabulacion = await run.io_bound(metodo.tabular, f, e.x_min, e.x_max, e.subintervalos)
         except ValueError as error:
-            ui.notify(str(error), type="negative", position="top")
+            self.avisar(str(error), type="negative", position="top")
             return False
         e.limpiar_resultados()
         e.tabulacion = tabulacion
         if tabulacion["intervalos"]:
             self._usar_intervalo(self._intervalo_inicial(tabulacion["intervalos"]))
-        e.grafica_general = await run.io_bound(graficas.grafica_funcion, f, tabulacion, e.intervalo_activo)
+        # La grafica estatica (matplotlib) solo se usa en la conclusion: se genera al abrir el paso 5
         self.refrescar()
         return True
 
@@ -293,7 +350,7 @@ class VistaBiseccion:
         self.reproductor.deactivate()
         e.nueva_funcion(texto, False)
         if e.funcion_lista() is None:
-            ui.notify(e.error_funcion or "La función no es válida.", type="negative", position="top")
+            self.avisar(e.error_funcion or "La función no es válida.", type="negative", position="top")
             return False
         if not await self.graficar():
             return False
@@ -315,27 +372,30 @@ class VistaBiseccion:
     async def elegir_intervalo(self, intervalo):
         e = self.estado
         self._usar_intervalo(intervalo)
-        e.grafica_general = await run.io_bound(graficas.grafica_funcion, e.funcion_lista(), e.tabulacion, e.intervalo_activo)
+        e.grafica_general = None
 
     async def resolver(self):
         e = self.estado
         f = e.funcion_lista()
         if f is None:
-            ui.notify("Primero escriba una función válida en el paso 1.", type="negative", position="top")
+            self.avisar("Primero escriba una función válida en el paso 1.", type="negative", position="top")
             return
         try:
             resultado = self.calcular(f)
         except ValueError as error:
-            ui.notify(str(error), type="negative", position="top", multi_line=True)
+            self.avisar(str(error), type="negative", position="top", multi_line=True)
+            # Un metodo abierto que no pudo ni empezar (x₁ fuera del dominio, f' = 0): se recomienda otro.
+            # En los cerrados el aviso de Bolzano del paso 3 ya trae su recomendacion.
+            if self.PREFIJO not in recomendador.CERRADOS:
+                e.recomendaciones = recomendador.despues_de_iterar(self.PREFIJO, f, None, e.tabulacion,
+                                                                   self._valor_inicial())
+                self.panel.refresh()
             return
         e.limpiar_resultados(tambien_grafica=False)
         e.resultado = resultado
-        e.grafica_escalera = await run.io_bound(self.grafica_resumen, f, resultado)
-        e.grafica_error = await run.io_bound(graficas.grafica_error, resultado)
-        if e.tabulacion:
-            raiz = resultado["raiz"] if resultado["convergio"] or "a_inicial" in resultado else None
-            e.grafica_general = await run.io_bound(graficas.grafica_funcion, f, e.tabulacion, e.intervalo_activo, raiz)
-        await self.cargar_grafica_iteracion(1)
+        e.recomendaciones = recomendador.despues_de_iterar(self.PREFIJO, f, resultado, e.tabulacion)
+        # Primero se muestran los resultados y los calculos; las imagenes (matplotlib) llegan despues.
+        # Las de la conclusion (paso 5) se generan cuando se abre ese paso.
         self.kpi_recien_calculado = True
         self.refrescar()
         self.ir_a(4)
@@ -346,8 +406,10 @@ class VistaBiseccion:
         veredicto = resultado.get("veredicto")
         if veredicto and veredicto["tipo"] != "converge":
             mensaje, tipo = veredicto["explicacion"], "warning"
-        with self.anclaje:
-            ui.notify(mensaje, type=tipo, position="top-right", timeout=3500, multi_line=True)
+        self.avisar(mensaje, type=tipo, position="top-right", timeout=3500, multi_line=True)
+        await self.cargar_grafica_iteracion(e.iteracion_vista)
+        if e.resultado is resultado:
+            iteraciones.al_cambiar_iteracion(self)
 
     async def cargar_grafica_iteracion(self, k):
         e = self.estado

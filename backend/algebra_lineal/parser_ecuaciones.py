@@ -31,7 +31,50 @@ def _limpiar(linea):
     t = linea.translate(_SUBINDICES).lower()
     for viejo, nuevo in (("−", "-"), ("–", "-"), ("—", "-"), ("·", "*"), ("×", "*"), ("_", ""), (",", ".")):
         t = t.replace(viejo, nuevo)
-    return re.sub(r"\s+", "", t)
+    t = re.sub(r"\s+", "", t)
+    # Coeficientes entre parentesis: (1/2)x -> 1/2x ; -(-3/4)y -> +3/4y ; +(2)z -> +2z
+    numero = r"\d*\.?\d+(?:/\d*\.?\d+)?"
+
+    def quitar_parentesis(m):
+        signo_fuera, signo_dentro, valor = m.group(1), m.group(2), m.group(3)
+        negativo = (signo_fuera == "-") != (signo_dentro == "-")
+        return ("-" if negativo else ("+" if signo_fuera else "")) + valor
+
+    # Solo si despues viene una incognita: '2(1)' no es un coeficiente y debe dar error
+    t = re.sub(rf"([+-]?)\(([+-]?)({numero})\)\*?(?=[a-z])", quitar_parentesis, t)
+    return t.replace("+-", "-").replace("-+", "-")
+
+
+_SUB = "₀₁₂₃₄₅₆₇₈₉"
+
+
+def _subindices_al_final(linea):
+    """Al copiar del PDF los subindices pueden quedar al final de la linea:
+         '2x1 + x − x + 3x = 8 ₂ ₃ ₄'  ->  '2x1 + x₂ − x₃ + 3x₄ = 8'
+    Se reparten en orden entre las incognitas que quedaron sin numero."""
+    final = re.search(rf"\s((?:[{_SUB}]+\s*)+)$", linea)
+    if not final or "=" not in linea[:final.start()]:
+        return linea
+    subindices = final.group(1).split()
+    cuerpo = linea[:final.start()]
+    sueltas = list(re.finditer(rf"(?<![A-Za-z])([A-Za-z])(?![A-Za-z0-9{_SUB}])", cuerpo))
+    if len(sueltas) != len(subindices):
+        return linea
+    for m, sub in reversed(list(zip(sueltas, subindices))):
+        cuerpo = cuerpo[:m.end()] + sub + cuerpo[m.end():]
+    return cuerpo
+
+
+def _quitar_etiquetas(linea):
+    """'1. -3x + y = 2', '(2) x - y = 0', 'Ec. 1: x + y = 2', 'x + y = 4   (3)' -> solo la ecuacion."""
+    linea = re.sub(r"^\s*(?:\d+[.)]|\(\d+\)|ec(?:uaci[oó]n)?\.?\s*\d+\s*[:.)])\s+(?=\S)", "", linea,
+                   flags=re.IGNORECASE)
+    return re.sub(r"(=[^=]*\S)\s+\(\d+\)\s*$", r"\1", linea)
+
+
+def _es_texto(linea):
+    """Linea de enunciado copiada junto con el sistema ('Resuelva el sistema lineal:')."""
+    return "=" not in linea and len(re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{4,}", linea)) >= 2
 
 
 def _terminos(lado, linea):
@@ -63,7 +106,14 @@ def _orden(nombre, apariciones):
 
 def parse_ecuaciones(texto):
     """Devuelve (matriz aumentada, m, n, nombres de las incognitas)."""
+    return parse_ecuaciones_detalle(texto)[:4]
+
+
+def parse_ecuaciones_detalle(texto):
+    """Como parse_ecuaciones, y ademas las lineas de enunciado que se ignoraron."""
     lineas = [l.strip() for l in re.split(r"[\n;]", texto or "") if l.strip()]
+    ignoradas = [l for l in lineas if _es_texto(l)]
+    lineas = [_quitar_etiquetas(_subindices_al_final(l)) for l in lineas if not _es_texto(l)]
     if not lineas:
         raise ValueError("Escriba al menos una ecuación, por ejemplo: 2x + y = 5")
     ecuaciones = []
@@ -87,4 +137,4 @@ def parse_ecuaciones(texto):
     if not nombres:
         raise ValueError("No se encontró ninguna incógnita (x, y, z, w o x1, x2…).")
     matriz = [[coefs.get(v, Fraction(0)) for v in nombres] + [constante] for coefs, constante in ecuaciones]
-    return matriz, len(matriz), len(nombres), nombres
+    return matriz, len(matriz), len(nombres), nombres, ignoradas

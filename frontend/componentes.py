@@ -303,6 +303,22 @@ def aviso(mensaje, tipo="info", es_html=False):
     return contenedor
 
 
+def recomendaciones(lista, al_elegir):
+    """Avisos de backend/metodos_numericos/recomendador.py: por que el metodo no sirve (o es lento) y
+    botones para resolver con el metodo sugerido. al_elegir(accion) abre ese metodo."""
+    for r in lista or []:
+        with caja(f"aviso {r['tipo']} recomendacion") as contenedor:
+            ui.icon("lightbulb" if r["tipo"] == "info" else ICONOS_AVISO.get(r["tipo"], "info"))
+            with caja("recomendacion-cuerpo"):
+                html(escapar(r["texto"]))
+                if r["acciones"]:
+                    with caja("fila").style("gap:8px; margin-top:8px"):
+                        for accion in r["acciones"]:
+                            boton(accion["etiqueta"], lambda a=accion: al_elegir(a), icono="arrow_forward",
+                                  clases="compacto")
+        contenedor.style("margin-top:10px")
+
+
 def resaltado(etiqueta, valor, detalle=None, derecha=None):
     """Bloque destacado para el resultado principal de cada modulo."""
     with caja("resaltado") as contenedor:

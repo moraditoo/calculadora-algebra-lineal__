@@ -1,6 +1,7 @@
 # backend/algebra_lineal/fracciones.py
 # Utilidades comunes de algebra lineal: leer numeros escritos por el usuario como
 # fracciones exactas, darles formato y calcular determinantes exactos.
+import re
 from fractions import Fraction
 
 # Signos que llegan al copiar de un PDF o de Word
@@ -15,7 +16,7 @@ def parse_frac(valor):
         return Fraction(valor)
     texto = str(valor).translate(_REEMPLAZOS)
     if not texto:
-        raise ValueError("Hay una celda vacía en la matriz.")
+        raise ValueError("Hay una celda vacía.")
     try:
         if "/" in texto:
             numerador, denominador = texto.split("/")
@@ -29,6 +30,17 @@ def parse_frac(valor):
         raise ValueError(f"El valor '{valor}' no es un número ni una fracción válida.") from None
 
 
+def numeros_de_fila(fila):
+    """Numeros escritos en una fila de texto, como se copian de un ejercicio:
+        '[ -4 5 -4 5 ]'  '1, −2, 3'  '[1,2]'  '1/2 0.5'  '1,5  2'  (coma decimal si separan los espacios)
+    La coma es separador salvo que los numeros esten separados por espacios y alguno sea como 1,5."""
+    fila = str(fila).replace("−", "-").replace("–", "-")
+    tokens = [t for t in re.split(r"[\s;\[\]()]+", fila) if t]
+    if len(tokens) > 1 and any(re.fullmatch(r"-?\d+,\d+", t) for t in tokens):
+        fila = re.sub(r"(\d),(\d)", r"\1.\2", fila)
+    return re.findall(r"-?\d*\.?\d+(?:/\d*\.?\d+)?", fila)
+
+
 def format_frac(valor):
     """Fraction -> '3', '-7/2'."""
     if not isinstance(valor, Fraction):
@@ -36,8 +48,18 @@ def format_frac(valor):
     return str(valor.numerator) if valor.denominator == 1 else f"{valor.numerator}/{valor.denominator}"
 
 
-def a_fracciones(matriz):
-    return [[parse_frac(v) for v in fila] for fila in matriz]
+def a_fracciones(matriz, nombre="la matriz"):
+    """Convierte todas las celdas; si una esta mal escrita, el error dice en que fila y columna."""
+    resultado = []
+    for i, fila in enumerate(matriz):
+        convertida = []
+        for j, v in enumerate(fila):
+            try:
+                convertida.append(parse_frac(v))
+            except ValueError as error:
+                raise ValueError(f"En {nombre}, fila {i + 1}, columna {j + 1}: {error}") from None
+        resultado.append(convertida)
+    return resultado
 
 
 def a_textos(matriz):

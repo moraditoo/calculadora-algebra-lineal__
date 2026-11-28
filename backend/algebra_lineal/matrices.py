@@ -1,6 +1,7 @@
 # backend/algebra_lineal/matrices.py
+import re
 from fractions import Fraction
-from .fracciones import format_frac, parse_frac
+from .fracciones import a_fracciones, format_frac, numeros_de_fila, parse_frac
 
 class OperacionesMatrices:
     @staticmethod
@@ -14,6 +15,7 @@ class OperacionesMatrices:
         for i, f in enumerate(mat):
             if len(f) != cols:
                 raise ValueError(f"{nombre} tiene dimensiones irregulares en la fila {i + 1}.")
+        a_fracciones(mat, nombre)   # si una celda esta vacia o mal escrita, el error dice cual
         return filas, cols
 
     @classmethod
@@ -213,6 +215,8 @@ class OperacionesMatrices:
             "A_inversa": A_inv,
             "A_inversa_de_inversa": A_inv_inv,
             "coincide": A_orig_eval == A_inv_inv,
+            "determinante": paso1["determinante"], "determinante_inversa": paso2["determinante"],
+            "pasos_primera": paso1["pasos_matrices"], "pasos_segunda": paso2["pasos_matrices"],
             "pasos": [
                 "1. Se aplico Gauss-Jordan sobre A obteniendo A^-1.",
                 "2. Se aplico Gauss-Jordan sobre A^-1 obteniendo (A^-1)^-1.",
@@ -249,7 +253,9 @@ class OperacionesMatrices:
             "teorema": "A es invertible, así que Ax = b tiene la solución única x = A⁻¹·b.",
             "A_inversa": A_inv,
             "x_solucion": x_sol,
-            "pasos_multiplicacion": mult_res["pasos"]
+            "pasos_multiplicacion": mult_res["pasos"],
+            "determinante": inv_res["determinante"],
+            "pasos_inversa": inv_res["pasos_matrices"],
         }
 
     # ------------------------------------------------------------------
@@ -699,3 +705,108 @@ class OperacionesMatrices:
             }
 
         raise ValueError(f"Metodo de determinante '{metodo}' no reconocido. Use 'cofactor' o 'lu'.")
+
+# ----------------------------------------------------------------------
+# Expresiones con varias matrices: 2A + B, A − 3B, A + B + C, (1/2)A − C ...
+# ----------------------------------------------------------------------
+_TERMINO_EXPRESION = re.compile(r"([+-]?)(\(?[0-9./]*\)?)\*?([A-Z])")
+
+
+def leer_definiciones(texto):
+    """'A = [[1, −2, 3], [0, 4, 5]]' (una o varias lineas) o
+       'A =' seguido de filas '[ 1 -2 3 ]' -> {'A': [['1', '-2', '3'], ['0', '4', '5']]}."""
+    limpio = (texto or "").replace("−", "-").replace("–", "-")
+    # Las lineas del enunciado ('55. Matrices de orden 2×3', 'Calcule A + B y A − B.') no son matrices
+    limpio = "\n".join(l for l in limpio.splitlines()
+                       if len(re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{4,}", l)) == 0)
+    definiciones = {}
+    # Cada letra suelta seguida de '=' abre una matriz hasta la siguiente definicion (A = … o a = …)
+    partes = re.split(r"(?<![A-Za-z0-9])([A-Za-z])\s*=", limpio)
+    for letra, cuerpo in zip(partes[1::2], partes[2::2]):
+        letra = letra.upper()
+        filas = re.split(r"\]\s*,?\s*\[|\n", cuerpo)
+        matriz = []
+        for fila in filas:
+            valores = numeros_de_fila(fila)
+            if valores:
+                matriz.append(valores)
+        if not matriz:
+            raise ValueError(f"La matriz {letra} está vacía.")
+        if len({len(f) for f in matriz}) != 1:
+            raise ValueError(f"Las filas de {letra} no tienen todas la misma cantidad de números.")
+        definiciones[letra] = matriz
+    if not definiciones:
+        raise ValueError("Defina las matrices así: A = [[1, -2, 3], [0, 4, 5]] (una por línea).")
+    return definiciones
+
+
+def operaciones_en_texto(texto):
+    """Si se pego el enunciado completo ('Calcule 2A + B y A − 3B.'), las operaciones que pide."""
+    m = re.search(r"calcul[ea]\s+(.+)", texto or "", flags=re.IGNORECASE)
+    return m.group(1).strip().rstrip(".") if m else None
+
+
+def evaluar_expresion(expresion, definiciones):
+    """Evalua una combinacion lineal de matrices del mismo orden, celda por celda y con fracciones."""
+    texto = re.sub(r"\s+", "", (expresion or "").replace("−", "-").replace("–", "-").replace("·", "*")).upper()
+    if not texto:
+        raise ValueError("Escriba la operación, por ejemplo 2A + B.")
+    terminos, posicion = [], 0
+    for m in _TERMINO_EXPRESION.finditer(texto):
+        if m.start() != posicion:
+            raise ValueError(f"No se entiende «{texto[posicion:m.start()] or texto[posicion:]}» en «{expresion}». "
+                             "Use sumas y restas de matrices con escalares: 2A + B, A − 3B, (1/2)A − C.")
+        signo, coef, letra = m.groups()
+        if not signo and terminos:
+            raise ValueError(f"Falta un + o − antes de {letra} en «{expresion}». El producto de matrices se calcula "
+                             "con la operación A × B.")
+        coef = coef.strip("()")
+        valor = parse_frac(coef) if coef else Fraction(1)
+        if signo == "-":
+            valor = -valor
+        if letra not in definiciones:
+            raise ValueError(f"La matriz {letra} no está definida.")
+        terminos.append((valor, letra))
+        posicion = m.end()
+    if posicion != len(texto) or not terminos:
+        raise ValueError(f"No se entiende «{texto[posicion:]}» en «{expresion}».")
+
+    ordenes = {letra: (len(definiciones[letra]), len(definiciones[letra][0])) for _, letra in terminos}
+    if len(set(ordenes.values())) != 1:
+        detalle = ", ".join(f"{l} es {f}×{c}" for l, (f, c) in ordenes.items())
+        raise ValueError(f"Solo se suman o restan matrices del mismo orden: {detalle}.")
+    filas, cols = next(iter(ordenes.values()))
+    M = {letra: [[parse_frac(v) for v in fila] for fila in definiciones[letra]] for _, letra in terminos}
+
+    def nombre(valor, letra, primero):
+        signo = "−" if valor < 0 else ("" if primero else "+")
+        magnitud = format_frac(abs(valor))
+        magnitud = "" if magnitud == "1" else (f"({magnitud})" if "/" in magnitud else magnitud)
+        return f"{signo} {magnitud}{letra}".strip() if not primero else f"{signo}{magnitud}{letra}"
+
+    legible = " ".join(nombre(v, l, i == 0) for i, (v, l) in enumerate(terminos))
+    intermedias = []
+    for valor, letra in terminos:
+        if valor != 1:
+            intermedias.append((f"{format_frac(valor) if valor != -1 else '−'}{letra}".replace("-", "−"),
+                                [[format_frac(valor * x) for x in fila] for fila in M[letra]]))
+    resultado, pasos = [], []
+    for i in range(filas):
+        fila = []
+        for j in range(cols):
+            total = sum(valor * M[letra][i][j] for valor, letra in terminos)
+            sumandos = " + ".join(f"({format_frac(valor)})({format_frac(M[letra][i][j])})" if valor != 1
+                                  else f"({format_frac(M[letra][i][j])})" for valor, letra in terminos)
+            pasos.append(f"C[{i + 1},{j + 1}] = {sumandos} = {format_frac(total)}")
+            fila.append(format_frac(total))
+        resultado.append(fila)
+    return {"expresion": legible, "resultado": resultado, "pasos": pasos, "intermedias": intermedias,
+            "filas": filas, "cols": cols}
+
+
+def evaluar_expresiones(texto_expresiones, definiciones):
+    """Varias operaciones separadas por coma, punto y coma, 'y' o salto de linea."""
+    partes = [p.strip() for p in re.split(r"[,;\n]|\by\b", texto_expresiones or "") if p.strip()]
+    if not partes:
+        raise ValueError("Escriba al menos una operación, por ejemplo A + B, A − B.")
+    return [evaluar_expresion(p, definiciones) for p in partes]
