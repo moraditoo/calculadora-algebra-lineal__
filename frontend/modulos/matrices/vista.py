@@ -33,6 +33,7 @@ EJEMPLO_EXPRESION = ("A = [[1, 2, 0, −1], [3, −2, 4, 1], [0, 5, −3, 2]]\n"
                      "B = [[−1, 0, 2, 3], [2, 1, −1, 0], [4, −2, 1, −3]]\n"
                      "C = [[2, 1, −2, 0], [−1, 3, 0, 2], [1, 0, 4, −1]]")
 NECESITA = {v: n for v, _, n in OPERACIONES}
+LETRAS = "ABCDE"   # matrices que se pueden definir en «2A + B, A − C…» con cuadriculas
 ENUNCIADO = re.compile(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{4,}")
 
 
@@ -54,7 +55,9 @@ def leer_texto_matriz(texto):
 def construir():
     e = {"op": "inversa", "metodo_det": "lu", "fa": 4, "ca": 4, "cb": 1, "escalar": "2", "modo": "cuadricula",
          "A": [["-4", "5", "-4", "5"], ["-3", "3", "-1", "3"], ["-3", "5", "1", "-1"], ["1", "-4", "-1", "-3"]],
-         "B": [["1"], ["0"], ["0"], ["0"]], "texto": "", "texto_b": "", "defs": EJEMPLO_EXPRESION, "expr": "A + B, B − C, A + B + C"}
+         "B": [["1"], ["0"], ["0"], ["0"]], "texto": "", "texto_b": "", "defs": EJEMPLO_EXPRESION, "expr": "A + B, B − C, A + B + C",
+         # Operaciones con varias matrices: texto pegado o cuadriculas (A, B, C… del mismo orden)
+         "modo_expr": "texto", "mats": {}, "k_mats": 3, "fe": 3, "ce": 4}
     objetivos = {}
 
     def cuadrada():
@@ -132,19 +135,72 @@ def construir():
                                        filas=5).style("min-width:200px")
 
         def entrada_expresion():
-            with caja("rejilla dos").style("align-items:start"):
-                with caja():
+            with caja("fila").style("align-items:flex-end; gap:22px; justify-content:space-between"):
+                with caja("fila").style("gap:22px"):
+                    if e["modo_expr"] == "cuadricula":
+                        selector_numero("Matrices", e["k_mats"], 1, len(LETRAS), lambda v: tamano_expresion(k=v))
+                        selector_numero("Filas", e["fe"], 1, 8, lambda v: tamano_expresion(filas=v))
+                        selector_numero("Columnas", e["ce"], 1, 8, lambda v: tamano_expresion(columnas=v))
+                segmentado([("texto", "Texto"), ("cuadricula", "Cuadrícula")], lambda: e["modo_expr"],
+                           lambda v: cambiar_modo_expresion(v))
+            if e["modo_expr"] == "texto":
+                with caja().style("margin-top:12px"):
                     html("Matrices (una por línea)", "etiqueta")
                     area_texto(e["defs"], lambda v: e.update(defs=v), filas=4).style("min-width:280px")
-                with caja():
-                    html("Operaciones", "etiqueta")
-                    campo(None, e["expr"], lambda v: e.update(expr=v), ancho="100%",
-                          placeholder="2A + B, A − 3B, A + B + C")
+            else:
+                with caja("fila entrada-matrices").style("margin-top:12px; gap:16px; align-items:flex-start"):
+                    for letra in LETRAS[:e["k_mats"]]:
+                        with caja("caja"):
+                            subtitulo(f"Matriz {letra} ({e['fe']} × {e['ce']})").style("margin-top:0")
+                            cuadricula_entrada(e["mats"][letra], ancho="58px")
+            with caja().style("margin-top:12px"):
+                html("Operaciones", "etiqueta")
+                campo(None, e["expr"], lambda v: e.update(expr=v), ancho="100%",
+                      placeholder="2A + B, A − 3B, A + B + C")
 
         with caja().style("margin-top:14px") as objetivos["entrada"]:
             entrada()
         with caja("fila").style("margin-top:16px"):
             objetivos["calcular"] = boton("Calcular", lambda: ejecutar(), icono="play_arrow", principal=True)
+
+    def completar_cuadriculas():
+        """Cada matriz A, B, C… con el orden elegido (lo ya escrito se conserva)."""
+        e["mats"] = {letra: redimensionar(e["mats"].get(letra, [[]]), e["fe"], e["ce"])
+                     for letra in LETRAS[:e["k_mats"]]}
+
+    def tamano_expresion(k=None, filas=None, columnas=None):
+        e.update(k_mats=k or e["k_mats"], fe=filas or e["fe"], ce=columnas or e["ce"])
+        completar_cuadriculas()
+        entrada.refresh()
+
+    def cambiar_modo_expresion(modo):
+        """Texto -> cuadricula: lo escrito genera las cuadriculas. Cuadricula -> texto: se escribe A = [[…]]."""
+        if modo == e["modo_expr"]:
+            return
+        if modo == "cuadricula":
+            try:
+                definiciones = leer_definiciones(e["defs"])
+            except ValueError as error:
+                ui.notify(str(error), type="warning", position="top")
+                definiciones = {}
+            if len({(len(m), len(m[0])) for m in definiciones.values()}) > 1:
+                # Las cuadriculas tienen un solo orden: no se recorta nada en silencio
+                ui.notify("Las matrices escritas no tienen todas el mismo orden; se quedan como texto.",
+                          type="warning", position="top")
+                return
+            pedidas = operaciones_en_texto(e["defs"])
+            if pedidas:
+                e["expr"] = pedidas
+            if definiciones:
+                primera = definiciones[min(definiciones)]
+                e.update(mats=dict(definiciones), k_mats=min(len(LETRAS), max(1, len(definiciones))),
+                         fe=min(8, len(primera)), ce=min(8, len(primera[0])))
+            completar_cuadriculas()
+        else:
+            e["defs"] = "\n".join(f"{letra} = [" + ", ".join("[" + ", ".join(fila) + "]" for fila in matriz_) + "]"
+                                   for letra, matriz_ in sorted(e["mats"].items()))
+        e["modo_expr"] = modo
+        entrada.refresh()
 
     def cambiar_operacion(valor):
         e["op"] = valor
@@ -344,7 +400,11 @@ def construir():
                 if pedidas and pedidas != e["expr"]:
                     e["expr"] = pedidas
                     entrada.refresh()
-                resultado.refresh(op, evaluar_expresiones(e["expr"], leer_definiciones(e["defs"])))
+                if e["modo_expr"] == "cuadricula":
+                    definiciones = {letra: e["mats"][letra] for letra in LETRAS[:e["k_mats"]]}
+                else:
+                    definiciones = leer_definiciones(e["defs"])
+                resultado.refresh(op, evaluar_expresiones(e["expr"], definiciones))
                 return
             if e["modo"] == "texto":
                 usar_texto()

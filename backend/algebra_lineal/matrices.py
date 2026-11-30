@@ -776,7 +776,7 @@ def evaluar_expresion(expresion, definiciones):
         detalle = ", ".join(f"{l} es {f}×{c}" for l, (f, c) in ordenes.items())
         raise ValueError(f"Solo se suman o restan matrices del mismo orden: {detalle}.")
     filas, cols = next(iter(ordenes.values()))
-    M = {letra: [[parse_frac(v) for v in fila] for fila in definiciones[letra]] for _, letra in terminos}
+    M = {letra: a_fracciones(definiciones[letra], f"la matriz {letra}") for _, letra in terminos}
 
     def nombre(valor, letra, primero):
         signo = "−" if valor < 0 else ("" if primero else "+")

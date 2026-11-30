@@ -79,4 +79,8 @@ if __name__ in {"__main__", "__mp_main__"}:
         language="es",
         favicon="∑",
         show="--sin-navegador" not in sys.argv,
+        # Con el valor por defecto (3 s) la conexion se cortaba si el navegador o el servidor tardaban ~2 s en
+        # responder (una grafica de matplotlib, una pagina con muchas matrices) y la pagina se recargaba sola,
+        # perdiendo lo escrito. Con 20 s una pausa breve ya no recarga la pagina.
+        reconnect_timeout=20,
     )

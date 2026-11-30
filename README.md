@@ -32,6 +32,13 @@ sistema…», «Se solicita: …»), la numeración (`1.`, `(2)`, `Ec. 1:`) y la
 corrige lo que se desordena al copiar de un PDF:
 
 - Subíndices al final de la línea: `2x1 + x − x + 3x = 8 ₂ ₃ ₄` → `2x₁ + x₂ − x₃ + 3x₄ = 8`.
+- `x1`, `X1`, `x_1` y `x₁` son la misma incógnita (se pueden mezclar en el mismo sistema).
+- Fracciones apiladas (en dos pisos) que al copiarse quedan en líneas separadas, como el ejercicio 12:
+  `2z – 1` / `3` / `w =` / `181` / `60` → `2z – 1/3 w = 181/60`.
+- Títulos partidos en dos líneas («… (3 ecuaciones, 4» / «incógnitas)») y pies de página del PDF se ignoran.
+- En los métodos de raíces se puede pegar el ejercicio completo: «30. Resuelva numéricamente la ecuación
+  x³ − 4x − 9 = 0. Localice…» o «Ecuación: ln(x) + sen(x) = 1.2 Método sugerido: …» dejan solo la ecuación, y si
+  la misma ecuación viene dos veces en la línea (ejercicio 45) se usa la primera.
 - Coeficientes entre paréntesis: `(1/2)x₂`, `−(3/4)y`.
 - Exponentes perdidos: `e(−x)` → e^(−x) (se avisa la lectura), `x.e(−x)` → x·e^(−x), `e⁽¹ᐟˣ⁾` → e^(1/x).
 - Matrices: `[ -4 5 -4 5 ]` por línea, `A = [[1, −2, 3], [0, 4, 5]]`, coma decimal (`1,5 2`). Si se pega el
@@ -108,6 +115,8 @@ Operaciones: **A⁻¹ y det(A)** (en una sola pasada de Gauss-Jordan sobre [A | 
 det(A) ≠ 0, comprueba A·A⁻¹ = I y da A⁻¹ también con 8 decimales), det(A) por LU o cofactores, Aᵀ, c·A, (A⁻¹)⁻¹,
 x = A⁻¹b, A + B, A − B, A × B y **expresiones** con varias matrices rectangulares: se definen como en el ejercicio
 (`A = [[1, −2, 3], [0, 4, 5]]`, una por línea) y se piden varias operaciones a la vez (`2A + B, A − 3B, A + B + C`).
+En ese modo también hay **Cuadrícula** (de 1 a 5 matrices del mismo orden): al pasar de Texto a Cuadrícula lo pegado
+genera las cuadrículas, y al volver, las cuadrículas se escriben como texto.
 El tamaño se cambia con − y + (hasta 8 × 8) y en el modo **Texto** se escriben A y también B (o el vector b) fila por fila, tal como vienen en el ejercicio
 (`[ -4 5 -4 5 ]` por fila). Las matrices del resultado se dibujan con fracciones (KaTeX) y el procedimiento queda plegado.
 
@@ -194,6 +203,10 @@ Si al reducir se cancela un término que limita el dominio (ln x = ln x + x − 
 - **Resolución rápida** (debajo del menú): se escribe una función o una ecuación (hay pastillas con las del curso) y al instante se ve la función que usa el método, su gráfica interactiva y sus raíces aproximadas. Se elige la raíz y con un clic se abre Newton-Raphson, la secante, bisección o regla falsa con la función cargada, el intervalo marcado y el valor inicial propuesto. Enter abre Newton-Raphson.
 - **Comparación** plegada al final: **¿Newton-Raphson o secante?** (tabla de la presentación e iteraciones del ejemplo
   de clase).
+
+La conexión con el navegador tolera pausas de hasta 20 s (`reconnect_timeout` en `main.py`): con el valor por
+defecto una gráfica lenta podía cortar la conexión y recargar la página. Las vistas ocultas usan
+`content-visibility: hidden`, así el navegador no las recalcula al cambiar de módulo.
 
 Al cambiar de módulo solo se anima el contenedor: las vistas ocultas usan `visibility` (no `display: none`), así sus
 animaciones internas no se repiten y la entrada no parpadea; la barra lateral solo cambia la clase del módulo activo.

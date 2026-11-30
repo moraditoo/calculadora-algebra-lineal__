@@ -72,9 +72,46 @@ def _quitar_etiquetas(linea):
     return re.sub(r"(=[^=]*\S)\s+\(\d+\)\s*$", r"\1", linea)
 
 
+_SOLO_NUMERO = re.compile(r"[-−–]?\d+(?:[.,]\d+)?")
+
+
+def _unir_fracciones_apiladas(lineas):
+    """Al copiar del PDF, una fraccion escrita en dos pisos queda en lineas separadas:
+         '0.5x - 0.75y + 2z – 1' / '3' / 'w =' / '181' / '60'   ->   '0.5x - 0.75y + 2z – 1/3 w = 181/60'
+    Una linea que es solo un numero es el denominador del numero con que termina la linea anterior; y una
+    ecuacion que todavia no tiene su lado derecho sigue en la linea siguiente. Si no hay ninguna linea que sea
+    solo un numero, el texto no se toca."""
+    if not any(_SOLO_NUMERO.fullmatch(l) for l in lineas):
+        return lineas
+
+    def completa(texto):
+        izquierda, igual, derecha = texto.partition("=")
+        return bool(igual) and bool(derecha.strip())
+
+    unidas, actual = [], None
+    for linea in lineas:
+        numero = _SOLO_NUMERO.fullmatch(linea)
+        if actual is None:
+            actual = linea
+        elif numero and re.search(r"\d\s*$", actual) and not re.search(r"/\s*\d+(?:[.,]\d+)?\s*$", actual):
+            actual = actual.rstrip() + "/" + linea          # denominador del numero anterior
+        elif not completa(actual):
+            actual = actual.rstrip() + " " + linea          # la ecuacion sigue en esta linea
+        else:
+            unidas.append(actual)
+            actual = linea
+    if actual is not None:
+        unidas.append(actual)
+    return unidas
+
+
 def _es_texto(linea):
-    """Linea de enunciado copiada junto con el sistema ('Resuelva el sistema lineal:')."""
-    return "=" not in linea and len(re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{4,}", linea)) >= 2
+    """Linea de enunciado copiada junto con el sistema ('Resuelva el sistema lineal:', o el resto de un titulo
+    partido en dos lineas como 'incógnitas)'). Las incognitas son de una letra, asi que una palabra larga es texto."""
+    if "=" in linea:
+        return False
+    palabras = re.findall(r"[A-Za-zÁÉÍÓÚáéíóúñÑ]{4,}", linea)
+    return len(palabras) >= 2 or any(len(p) >= 6 for p in palabras)
 
 
 def _terminos(lado, linea):
@@ -113,7 +150,8 @@ def parse_ecuaciones_detalle(texto):
     """Como parse_ecuaciones, y ademas las lineas de enunciado que se ignoraron."""
     lineas = [l.strip() for l in re.split(r"[\n;]", texto or "") if l.strip()]
     ignoradas = [l for l in lineas if _es_texto(l)]
-    lineas = [_quitar_etiquetas(_subindices_al_final(l)) for l in lineas if not _es_texto(l)]
+    lineas = _unir_fracciones_apiladas([l for l in lineas if not _es_texto(l)])
+    lineas = [_quitar_etiquetas(_subindices_al_final(l)) for l in lineas]
     if not lineas:
         raise ValueError("Escriba al menos una ecuación, por ejemplo: 2x + y = 5")
     ecuaciones = []

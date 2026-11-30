@@ -120,7 +120,10 @@ h1, h2, h3 { line-height: 1.25 !important; }
    repiten al volver a mostrarla, que es lo que hacia parpadear la entrada) */
 .contenido { position: relative; }
 .vista.oculta { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden;
-  visibility: hidden; pointer-events: none; }
+  visibility: hidden; pointer-events: none;
+  /* El navegador no calcula ni dibuja su contenido (sin esto, cada cambio de modulo recalculaba tambien
+     todas las vistas ocultas y la pagina se volvia lenta con muchos resultados) */
+  content-visibility: hidden; contain: strict; }
 .tarjeta { border-radius: 30px; padding: 24px 26px; }
 
 /* ---------- Textos ---------- */

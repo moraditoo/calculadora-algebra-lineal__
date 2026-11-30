@@ -68,7 +68,7 @@ def normalizar(texto):
     convierte en f(x) = 0 pasando todo al lado izquierdo."""
     if not texto or not texto.strip():
         raise ErrorFuncion("Escriba una función, por ejemplo: x^4 - 5x^3 + 0.5x^2 - 11x + 10")
-    t = texto.strip().lower()
+    t = _quitar_enunciado(texto.strip().lower())
     # Se permite escribir "f(x) = ...", "f'(x) = ...", "y = ..." o "y' = ..."
     t = re.sub(r"^\s*(f\s*[′']?\s*\(\s*x\s*\)|y\s*[′']?)\s*=", "", t)
     # Simbolos de igualdad que pueden venir de otros programas
@@ -92,6 +92,25 @@ def normalizar(texto):
     # Al copiar del PDF se pierde el superindice: e(−x) -> e^(−x),  e (1/x) -> e^(1/x)
     t = _E_PARENTESIS.sub("e^(", t)
     return t
+
+
+def _quitar_enunciado(t):
+    """Deja solo la ecuacion cuando se copia el ejercicio completo:
+        '30. resuelva numéricamente la ecuación x³ − 4x − 9 = 0. localice una raíz…'  ->  'x³ − 4x − 9 = 0'
+        'ecuación: ln(x) + sen(x) = 1.2   método sugerido: bisección'                  ->  'ln(x) + sen(x) = 1.2'"""
+    t = re.sub(r"^\s*\d+\s*[.)]\s+(?=\D)", "", t)                    # numero del ejercicio
+    t = re.split(r"m[eé]todo\s+sugerido", t, flags=re.IGNORECASE)[0]   # 'Método sugerido: …' al final
+    encontrado = list(re.finditer(r"ecuaci[oó]n\s*:?", t, flags=re.IGNORECASE))
+    if encontrado:
+        t = t[encontrado[-1].end():]                                  # lo que sigue a 'ecuación'
+    # Oracion que sigue a la ecuacion ('. determine la raíz positiva…'): palabras que no son funciones
+    corte = re.search(r"\.\s+(?=[a-záéíóúñ])", t, flags=re.IGNORECASE)
+    if corte:
+        resto = t[corte.end():].lower()
+        palabras = [p for p in re.findall(r"[a-záéíóúñ]{4,}", resto) if p not in FUNCIONES]
+        if palabras:
+            t = t[:corte.start()]
+    return t.strip().rstrip(".").strip()
 
 
 # 'e' suelta (no dentro de un nombre como sec) seguida de un parentesis
@@ -1396,6 +1415,22 @@ _PUNTOS_DOMINIO = sorted({k / 100 for k in range(-1000, 1001)}
                          | {signo * 10 ** (e / 4) for signo in (-1, 1) for e in range(-12, 25)})
 
 
+def _primera_de_dos(t):
+    """La misma ecuacion escrita dos veces en una linea ('sen(x)/ln(x) = 1   sen(x)/ln(x) - 1 = 0'):
+    se corta donde las dos partes son ecuaciones validas y se usa la primera. Si no se puede, queda igual."""
+    primero, segundo = t.index("="), t.rindex("=")
+    for espacio in re.finditer(r"\s+", t[primero + 1:segundo]):
+        corte = primero + 1 + espacio.start()
+        izquierda, derecha = t[:corte].strip(), t[corte:].strip()
+        try:
+            Funcion(izquierda)
+            Funcion(derecha)
+        except ErrorFuncion:
+            continue
+        return izquierda
+    return t
+
+
 class Funcion:
     """Funcion lista para evaluar, con su texto original y su version bonita.
     Acepta una expresion (x³ − x − 2) o una ecuacion (x³ = x + 2): en ese caso
@@ -1406,12 +1441,16 @@ class Funcion:
         self.original = texto.strip()
         if latex:
             texto = latex_a_texto(texto)
+        else:
+            texto = _quitar_enunciado(texto)    # si se pego el ejercicio completo, solo queda la ecuacion
         self.texto = texto
         self.normalizada = normalizar(texto)
         self.ecuacion = None
         self.avisos = []          # observaciones que no impiden usar la funcion
         self._inversas = []
         guardas = []
+        if self.normalizada.count("=") == 2 and permitir_ecuacion:
+            self.normalizada = _primera_de_dos(self.normalizada)
         if "=" in self.normalizada:
             if not permitir_ecuacion:
                 raise ErrorFuncion("Aquí se escribe solo la expresión (sin el signo '=').")
